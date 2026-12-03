@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../services/archive_file_types.dart';
 import '../services/archive_library.dart';
+import '../services/library_backup_service.dart';
+import '../services/zip_import_service.dart';
 import '../services/export_service.dart';
 import '../services/file_actions.dart';
 import 'archive_folder_browser.dart';
@@ -78,6 +80,96 @@ class _MyFilesScreenState extends State<MyFilesScreen> {
       return '${(n / (1024 * 1024)).toStringAsFixed(1)} MB';
     }
     return '${(n / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+  }
+
+  Future<void> _backupMyFiles() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    File? backup;
+    try {
+      backup = await LibraryBackupService().createBackup();
+      final saved = await ExportService.saveToDevice(
+        backup.path,
+        fileName: p.basename(backup.path),
+      );
+      if (saved && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('My Files backup saved. Keep it outside ZipEase.'),
+        ));
+      }
+    } on FormatException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Unable to create the My Files backup. '
+              'Check available phone storage and retry.'),
+        ));
+      }
+    } finally {
+      if (backup != null && await backup.exists()) await backup.delete();
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _restoreMyFiles() async {
+    if (_exporting) return;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Restore My Files backup?'),
+        content: const Text(
+          'Choose a ZIP created with ZipEase’s Back up My Files feature. '
+          'Saved archives will be added to My Files without replacing '
+          'existing files. Keep the backup in Downloads or another '
+          'location outside this app.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Choose backup'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    PickedZip? selected;
+    try {
+      selected = await ZipImportService.pickZip(browseAllFiles: true);
+      if (!mounted || selected == null) return;
+      setState(() => _exporting = true);
+      final restored = await LibraryBackupService().restoreBackup(selected.path);
+      if (!mounted) return;
+      _refresh();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Restored ${restored.createdArchives} created ZIP(s) '
+            'and ${restored.extractedArchives} extracted archive(s).'),
+      ));
+    } on FormatException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not restore this backup. '
+              'My Files has not been replaced.'),
+        ));
+      }
+    } finally {
+      if (selected != null) await selected.deleteTemporaryCopy();
+      if (mounted) setState(() => _exporting = false);
+    }
   }
 
   Future<void> _save(LibraryEntry entry) async {
@@ -372,6 +464,22 @@ class _MyFilesScreenState extends State<MyFilesScreen> {
             'Created ZIPs and extracted files stay grouped under their '
             'source archive. Open a ZIP folder to browse its original folders.',
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Row(children: [
+            Expanded(child: OutlinedButton.icon(
+              onPressed: _exporting ? null : _backupMyFiles,
+              icon: const Icon(Icons.backup_outlined),
+              label: Text(_exporting ? 'Working…' : 'Back up My Files'),
+            )),
+            const SizedBox(width: 10),
+            Expanded(child: OutlinedButton.icon(
+              onPressed: _exporting ? null : _restoreMyFiles,
+              icon: const Icon(Icons.restore_outlined),
+              label: const Text('Restore backup'),
+            )),
+          ]),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
