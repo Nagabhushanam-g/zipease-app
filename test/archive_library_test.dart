@@ -44,6 +44,54 @@ void main() {
     }
   });
 
+  test('Extraction time identifies repeated ZIPs and tolerates legacy IDs', () {
+    final a = DateTime(2026, 12, 3, 14, 30);
+    final b = a.add(const Duration(minutes: 5));
+    final first = '${a.microsecondsSinceEpoch}_0';
+    final second = '${b.microsecondsSinceEpoch}_1';
+    expect(ArchiveLibrary.extractionTime(first), a);
+    expect(ArchiveLibrary.extractionTime(second), b);
+    expect(ArchiveLibrary.extractionTime(second)!.isAfter(
+      ArchiveLibrary.extractionTime(first)!), isTrue);
+    expect(ArchiveLibrary.extractionTime('legacy_folder'), isNull);
+    expect(ArchiveLibrary.extractionTime('../private'), isNull);
+    expect(ArchiveLibrary.extractionTime(''), isNull);
+  });
+
+  test('Failed extraction metadata does not leave an orphaned archive', () async {
+    final temp = await Directory.systemTemp.createTemp('zipease_atomic_');
+    try {
+      final root = Directory('${temp.path}/saved');
+      await root.create(recursive: true);
+      // Simulate an unavailable metadata directory after extracted bytes
+      // have been staged. The source files must remain intact.
+      final metadataBlocker = File('${root.path}/.zipease_meta');
+      await metadataBlocker.writeAsString('metadata unavailable');
+      final extracted = Directory('${temp.path}/original');
+      await extracted.create();
+      final original = File('${extracted.path}/report.pdf');
+      await original.writeAsBytes([37, 80, 68, 70]);
+      final library = ArchiveLibrary(root: root);
+      await expectLater(
+        library.keep(ArchiveOutput(
+          path: extracted.path, fileCount: 1, isDirectory: true,
+        ), sourceName: 'invoice.zip'),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await library.files(), isEmpty);
+      expect(await original.readAsBytes(), [37, 80, 68, 70]);
+      final storedRoot = Directory('${root.path}/extracted');
+      expect(await storedRoot.list().toList(), isEmpty);
+      await metadataBlocker.delete();
+      final saved = await library.keep(ArchiveOutput(
+        path: extracted.path, fileCount: 1, isDirectory: true,
+      ), sourceName: 'invoice.zip');
+      expect(await File('${saved.path}/report.pdf').exists(), isTrue);
+    } finally {
+      if (await temp.exists()) await temp.delete(recursive: true);
+    }
+  });
+
   test('Created ZIPs persist across library instances', () async {
     final temp = await Directory.systemTemp.createTemp('zipease_lib_test_');
     try {

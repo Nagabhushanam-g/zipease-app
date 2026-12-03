@@ -59,6 +59,18 @@ class _MyFilesScreenState extends State<MyFilesScreen> {
     _sessionNames.clear();
   });
 
+  static const _monthNames = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  String _date(DateTime value) {
+    final time = value.toLocal();
+    return '${time.day} ${_monthNames[time.month - 1]} ${time.year}, '
+        '${time.hour.toString().padLeft(2, '0')}:'
+        '${time.minute.toString().padLeft(2, '0')}';
+  }
+
   String _size(int n) {
     if (n < 1024) return '$n B';
     if (n < 1024 * 1024) return '${(n / 1024).toStringAsFixed(1)} KB';
@@ -454,12 +466,35 @@ class _MyFilesScreenState extends State<MyFilesScreen> {
               grouped.putIfAbsent(id, () => []).add(entry);
             }
             final groups = grouped.entries.toList()
-              ..sort((a, b) => b.value.first.modified.compareTo(a.value.first.modified));
+              ..sort((a, b) {
+                final aTime = a.key == 'created'
+                    ? a.value.first.modified
+                    : ArchiveLibrary.extractionTime(a.key) ?? a.value.first.modified;
+                final bTime = b.key == 'created'
+                    ? b.value.first.modified
+                    : ArchiveLibrary.extractionTime(b.key) ?? b.value.first.modified;
+                return bTime.compareTo(aTime);
+              });
+            final allEntries = snap.data!;
+            final totalBytes = allEntries.fold<int>(0, (sum, e) => sum + e.size);
+            final createdCount = allEntries.where((e) => e.created).length;
+            final extractionCount = allEntries.where((e) => !e.created)
+                .map((e) => p.split(e.relativePath).first).toSet().length;
             return Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 2, 18, 6),
+                child: Align(alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Saved locally: ${_size(totalBytes)} · '
+                    '$createdCount created ZIP(s) · '
+                    '$extractionCount extracted archive(s)',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Align(alignment: Alignment.centerLeft,
-                  child: Text('${matches.length} file(s) in ${groups.length} group(s)',
+                  child: Text('${matches.length} matching file(s) in ${groups.length} group(s)',
                     style: Theme.of(context).textTheme.bodySmall)),
               ),
               Expanded(child: ListView.builder(
@@ -468,6 +503,13 @@ class _MyFilesScreenState extends State<MyFilesScreen> {
                   final group = groups[index];
                   final created = group.key == 'created';
                   final expanded = _expandedSessions.contains(group.key);
+                  final groupBytes = group.value.fold<int>(
+                    0, (sum, e) => sum + e.size,
+                  );
+                  final savedAt = created
+                      ? group.value.first.modified
+                      : ArchiveLibrary.extractionTime(group.key) ??
+                          group.value.first.modified;
                   return Card(
                     margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
                     child: Column(children: [
@@ -476,7 +518,10 @@ class _MyFilesScreenState extends State<MyFilesScreen> {
                         title: Text(created ? 'Created ZIPs' :
                             (_sessionNames[group.key] ?? 'Extracted ZIP'),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text('${group.value.length} file(s)'),
+                        subtitle: Text(
+                          '${group.value.length} matching file(s) · '
+                          '${_size(groupBytes)} · ${_date(savedAt)}',
+                        ),
                         trailing: Icon(created ? (expanded
                             ? Icons.expand_less : Icons.expand_more) : Icons.chevron_right),
                         onTap: () async {
