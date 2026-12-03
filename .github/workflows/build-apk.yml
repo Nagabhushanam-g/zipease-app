@@ -48,35 +48,49 @@ jobs:
       - name: Unit tests
         run: flutter test
 
-      - name: Restore the permanent ZipEase release signing key
+      - name: Restore and verify the permanent ZipEase signing key
         env:
           ZIPEASE_RELEASE_KEYSTORE_BASE64: ${{ secrets.ZIPEASE_RELEASE_KEYSTORE_BASE64 }}
           ZIPEASE_RELEASE_PASSWORD: ${{ secrets.ZIPEASE_RELEASE_PASSWORD }}
         shell: bash
         run: |
           if [[ -z "${ZIPEASE_RELEASE_KEYSTORE_BASE64:-}" || -z "${ZIPEASE_RELEASE_PASSWORD:-}" ]]; then
-            echo "::error::Missing permanent release signing secrets. Follow docs/ANDROID_SIGNING_SETUP.md. Do not distribute builds signed with a new debug key."
+            echo "::error::Missing signing secrets. Set both ZIPEASE_RELEASE_KEYSTORE_BASE64 and ZIPEASE_RELEASE_PASSWORD as Actions repository secrets."
             exit 1
           fi
           umask 077
           KEYSTORE="$RUNNER_TEMP/zipease-release.p12"
-          printf '%s' "$ZIPEASE_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-          keytool -list -keystore "$KEYSTORE" -storetype PKCS12 \
-            -storepass "$ZIPEASE_RELEASE_PASSWORD" -alias zipease >/dev/null
+
+          # A copied .txt file may contain trailing CR/LF. The supplied
+          # signing kit's password file has a trailing newline; the keystore
+          # password itself does not. Trim only line separators.
+          CLEAN_PASSWORD="$(printf '%s' "$ZIPEASE_RELEASE_PASSWORD" | tr -d '\r\n')"
+          if [[ -z "$CLEAN_PASSWORD" ]]; then
+            echo "::error::The release signing password is empty after removing line breaks."
+            exit 1
+          fi
+          if ! printf '%s' "$ZIPEASE_RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE"; then
+            echo "::error::Keystore secret is not valid Base64. Copy the full contents of ZIPEASE_RELEASE_KEYSTORE_BASE64.txt, not its filename."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$KEYSTORE" -storetype PKCS12 \
+            -storepass "$CLEAN_PASSWORD" -alias zipease >/dev/null 2>&1; then
+            echo "::error::The keystore could not be unlocked. Verify that both secrets came from the same ZipEase signing kit and contain no extra text."
+            exit 1
+          fi
           EXPECTED_FINGERPRINT="36:79:85:1B:F5:5D:7A:48:9C:71:64:0F:A3:2B:8C:88:E0:28:CD:AF:8C:27:FB:16:F6:94:5B:D7:F6:1D:F0:E3"
           ACTUAL_FINGERPRINT="$(keytool -list -v -keystore "$KEYSTORE" -storetype PKCS12 \
-            -storepass "$ZIPEASE_RELEASE_PASSWORD" -alias zipease \
+            -storepass "$CLEAN_PASSWORD" -alias zipease \
             | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1)"
           if [[ "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
-            echo "::error::Wrong release signing key. Updating with it would fail and corrupt our signing continuity."
+            echo "::error::Release certificate fingerprint mismatch. Do not install a differently signed APK over ZipEase."
             exit 1
           fi
           echo "ZIPEASE_RELEASE_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
-          echo "Verified permanent release certificate fingerprint."
+          echo "ZIPEASE_RELEASE_PASSWORD=$CLEAN_PASSWORD" >> "$GITHUB_ENV"
+          echo "Verified permanent ZipEase signing key and certificate."
 
       - name: Build Android release APK
-        env:
-          ZIPEASE_RELEASE_PASSWORD: ${{ secrets.ZIPEASE_RELEASE_PASSWORD }}
         run: flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
 
       - name: Upload the installable APK

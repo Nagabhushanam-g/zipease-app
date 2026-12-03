@@ -10,6 +10,9 @@ The release key is **private**. Never commit the `.p12` file, its base64 content
 2. Open `https://github.com/Nagabhushanam-g/zipease-app/settings/secrets/actions`.
 3. Create an **Actions repository secret** named `ZIPEASE_RELEASE_KEYSTORE_BASE64`. Paste the *complete one-line contents* of `ZIPEASE_RELEASE_KEYSTORE_BASE64.txt` as its value.
 4. Create another Actions repository secret named `ZIPEASE_RELEASE_PASSWORD`. Paste the password from `ZIPEASE_RELEASE_PASSWORD.txt` as its value.
+
+**Copying from the kit:** The supplied `release_password.txt` has a final newline for ordinary text-file compatibility; it is **not** part of the keystore password. The GitHub workflow strips line breaks from the password value before verifying the keystore and signing the APK. Likewise, whitespace in the Base64 text is ignored. Do not add quotes, filenames, or labels when creating either secret.
+
 5. Re-run the latest "Build ZipEase APK" workflow from **Actions**. The workflow refuses to publish an APK when secrets are missing or the keystore fingerprint is not the intended one.
 
 Signing alias: `zipease`, keystore type: PKCS12, certificate SHA-256:
