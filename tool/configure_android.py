@@ -1,7 +1,19 @@
 #!/usr/bin/env python3
 """Patch the generated Flutter Android project without broad storage permissions."""
 from pathlib import Path
+import os
 import re
+
+play_release = os.environ.get("ZIPEASE_PLAY_RELEASE", "").lower() == "true"
+test_admob_app_id = "ca-app-pub-3940256099942544~3347511713"
+admob_app_id = (os.environ.get("ZIPEASE_ADMOB_APP_ID", "").strip()
+                if play_release else test_admob_app_id)
+if play_release and (
+    not re.fullmatch(r"ca-app-pub-[0-9]{16}~[0-9]{10}", admob_app_id)
+    or admob_app_id == test_admob_app_id
+):
+    raise SystemExit("Play release requires a real ZIPEASE_ADMOB_APP_ID.")
+
 
 manifest = Path("android/app/src/main/AndroidManifest.xml")
 if not manifest.exists():
@@ -17,7 +29,7 @@ if "com.google.android.gms.ads.APPLICATION_ID" not in xml:
     xml = xml.replace(
         "</application>",
         '    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"\n'
-        '        android:value="ca-app-pub-3940256099942544~3347511713" />\n'
+        f'        android:value="{admob_app_id}" />\n'
         "    </application>",
         1,
     )
@@ -93,13 +105,15 @@ if 'androidx.core.content.FileProvider' not in xml:
 # Required only for explicitly user-initiated APK installation via Android's
 # system installer. A Play Store release must justify this permission under
 # the restricted REQUEST_INSTALL_PACKAGES policy for file-management apps.
-if "android.permission.REQUEST_INSTALL_PACKAGES" not in xml:
+if not play_release and "android.permission.REQUEST_INSTALL_PACKAGES" not in xml:
     xml = xml.replace(
         "<application",
         '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application',
         1,
     )
 
+if play_release and "android.permission.REQUEST_INSTALL_PACKAGES" in xml:
+    raise SystemExit("Play release cannot request APK install permission.")
 manifest.write_text(xml, encoding="utf-8")
 
 # Android/WorkManager/Room R8 reflective-constructor compatibility rules.
@@ -107,6 +121,12 @@ gradle = Path("android/app/build.gradle.kts")
 if not gradle.exists():
     raise SystemExit("Expected Flutter Android Kotlin DSL build.gradle.kts.")
 gradle_source = gradle.read_text(encoding="utf-8")
+if play_release:
+    gradle_source = gradle_source.replace(
+        "targetSdk = flutter.targetSdkVersion", "targetSdk = 36",
+    )
+    if "targetSdk = 36" not in gradle_source:
+        raise SystemExit("Could not pin the Play targetSdk to API 36.")
 rule_line = 'proguardFiles("proguard-rules.pro")'
 if rule_line not in gradle_source:
     match = re.search(r"(?m)^([ \t]*)release[ \t]*\{[ \t]*$", gradle_source)
