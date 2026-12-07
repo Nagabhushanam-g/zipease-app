@@ -314,6 +314,10 @@ class _MyFilesScreenState extends State<MyFilesScreen> {
     }
   }
 
+  static const _playRelease = bool.fromEnvironment(
+    'ZIPEASE_PLAY_RELEASE', defaultValue: false,
+  );
+
   Future<void> _confirmInstall(LibraryEntry entry) async {
     if (!entry.name.toLowerCase().endsWith('.apk')) return;
     final approved = await showDialog<bool>(
@@ -399,7 +403,7 @@ class _MyFilesScreenState extends State<MyFilesScreen> {
                 },
                 label: const Text('Share'),
               ),
-              if (entry.name.toLowerCase().endsWith('.apk'))
+              if (!_playRelease && entry.name.toLowerCase().endsWith('.apk'))
                 FilledButton.icon(
                   icon: const Icon(Icons.install_mobile_outlined),
                   onPressed: () {
@@ -435,7 +439,7 @@ class _MyFilesScreenState extends State<MyFilesScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                entry.name.toLowerCase().endsWith('.apk')
+                !_playRelease && entry.name.toLowerCase().endsWith('.apk')
                   ? 'APK installation requires your approval and Android’s '
                     'system installer. Never install unknown APKs.'
                   : 'Open with uses compatible apps installed on your phone. '
