@@ -1,38 +1,40 @@
-# ZipEase · Free ZIP & UnZIP for Android
+# ZipEase — ZIP & Unzip for Android
 
-A separate Flutter Android project for secure on-device ZIP compression and extraction, with **Google AdMob test ads** and a GitHub Actions APK build.
+A Flutter Android application that creates and extracts ZIP archives on the user's device, preserves original folder structures, and manages a local library of created and extracted files.
 
-## What works in this MVP source
+## Current features
 
-- Create ZIP from multiple files chosen with Android's standard file picker.
-- Extract ZIP files, including password-protected ZIP files (when a valid password is provided).
-- Prevent obvious ZIP path traversal, symlink extraction, duplicate paths, oversized archives (1 GiB cap), and excessive entries.
-- Preview extracted files and export the **entire folder** into a user-selected Android folder (preserving the hierarchy).
-- Save newly created ZIP files to a user-selected Android location.
-- Offline ZIP processing. **Only ads need internet**.
-- AdMob TEST banner and TEST interstitial, with interstitial no more often than every fourth successful export.
-- CI builds an installable, debug-key-signed release APK suitable for internal testing.
-- Automatic cleanup of older `zipease-apk-*` artifacts, keeping 10 newest from successful workflow runs after a successful upload.
+- Create named ZIPs, extract ZIPs (including password-protected ZIPs when the password is known).
+- Browse extracted directories, categorize and search saved files, open/share/export with Android's document picker.
+- Preserve original nested folders and empty folders; export one file, subfolder or an entire extraction.
+- Back up **My Files** to a portable ZIP and restore by adding fresh sessions without overwriting existing ones.
+- Local processing with no ZipEase developer file-upload server. Advertisements require internet access and relevant consent.
+- Guard against common unsafe ZIP paths, links and oversized extractions (1 GiB uncompressed limit).
+- Keep the same Android application ID: `com.zipease.zipease`.
 
-## Publish this project on GitHub
+ZipEase handles ZIP, not RAR or 7z. Password-protected ZIP creation is not implemented.
 
-Create a **new empty repository** called `zipease-app` in your GitHub account, with no README, and upload these files **preserving `.github/workflows/build-apk.yml`**. You can instead use the Git CLI:
+## Development APK
 
-```bash
-git init -b main
-git add .
-git commit -m "Initial ZipEase Flutter MVP and APK CI"
-git remote add origin https://github.com/Nagabhushanam-g/zipease-app.git
-git push -u origin main
-```
+The regular GitHub Actions workflow `build-apk.yml` builds a permanently signed APK using Google's public **test AdMob IDs**. It retains only the newest 10 successful APK artifacts and checks installation/updating on an Android emulator. Download `zipease-apk-<run-number>` from a successful run.
 
-See **Actions → Build ZipEase APK**, open a successful run, then download artifact `zipease-apk-<run number>`. Unzip the downloaded artifact and install `app-release.apk` on Android.
+Permanent signing uses GitHub secrets `ZIPEASE_RELEASE_KEYSTORE_BASE64` and `ZIPEASE_RELEASE_PASSWORD`, with the original keystore backed up privately. Never commit it or its password.
 
-**No APK is bundled in this source download.** GitHub Actions produces one after a successful run.
+## Google Play release preparation
 
-## Build locally
+The separate, manually triggered `play-aab.yml` generates a signed `.aab` **only after** real AdMob App ID, Banner Ad Unit and Interstitial Ad Unit secrets are configured. It explicitly targets Android API 36 and excludes the restricted `REQUEST_INSTALL_PACKAGES` permission and the in-app APK installation action. The direct APK continues to support user-initiated APK installation.
 
-Install current Flutter stable (Dart 3.10+), Android SDK, and Java 17. Then:
+- [Google Play checklist and actions](docs/GOOGLE_PLAY_RELEASE.md)
+- [Store listing draft](docs/PLAY_STORE_LISTING_DRAFT.md)
+- [Privacy policy draft](docs/PRIVACY_POLICY_DRAFT.md)
+- [Permanent signing instructions](docs/ANDROID_SIGNING_SETUP.md)
+- [Launcher icon details](docs/APP_ICON.md)
+
+**Production has not been published or approved.** Real AdMob identifiers, UMP consent messages, hosted privacy policy, app-ads.txt, Play Console forms, Play testing and device QA remain prerequisites.
+
+## Local development
+
+Run the Android project generator after installing Flutter and Android SDK:
 
 ```bash
 bash tool/bootstrap_android.sh
@@ -40,35 +42,6 @@ flutter pub get
 dart format lib test
 flutter analyze
 flutter test
-flutter build apk --release
 ```
 
-Android scaffolding is intentionally generated from the installed Flutter SDK to avoid outdated Gradle/AGP templates. The bootstrap script installs the Kotlin SAF exporter and the AdMob Android test app ID into the generated project. Run the bootstrap after changing Flutter SDK templates or when `android/` is missing. Existing `android/` files are not destroyed by `flutter create` unless deliberately overwritten.
-
-## AdMob
-
-All three IDs are **Google's public test IDs**, not accounts owned by this project:
-
-- Android test App ID: `ca-app-pub-3940256099942544~3347511713` (in `tool/configure_android.py`)
-- Android test banner unit: `ca-app-pub-3940256099942544/6300978111`
-- Android test interstitial unit: `ca-app-pub-3940256099942544/1033173712`
-
-To go live: register your own AdMob app, replace the test App ID and ad units, implement Google UMP consent where required, prepare app-ads.txt, complete Play Store Data Safety / privacy declarations, and test using registered test devices before allowing real ads. Never click your own live ads.
-
-## Android file access
-
-ZipEase uses Android's **Storage Access Framework (SAF)** through a Flutter file picker for inputs and Android native document/folder pickers for exported outputs. It deliberately requests **neither `MANAGE_EXTERNAL_STORAGE` nor `READ_EXTERNAL_STORAGE`**. Source files stay local; the native exporter uses streaming rather than loading an entire output ZIP into RAM.
-
-## Important MVP limitations
-
-- **ZIP only**; RAR and 7z are not implemented.
-- No ZIP password creation yet; password-protected ZIP *extraction* is supported.
-- ZIP extraction currently has a 1 GiB uncompressed safety limit; large ZIPs require additional stress tests and configurable limits.
-- The app has not been device-tested as part of this source packaging. GitHub CI must be run and any errors fixed before distribution.
-- A production Play Store build requires a private, consistent release signing key. CI's default debug-key-signed release artifact is for testing, not publication.
-- Production ads need appropriate privacy/consent controls and live ad configuration.
-- For reliable Android export, choose a local device folder with sufficient free space. Some remote document providers may behave differently.
-
-## Independent repository
-
-This project contains no Firebase credentials and does not alter RideGo, ApkForge, or other projects.
+For local non-production testing, use a debug build. Release builds need the private release signing key configured as described above.

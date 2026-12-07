@@ -127,6 +127,7 @@ if play_release:
     )
     if "targetSdk = 36" not in gradle_source:
         raise SystemExit("Could not pin the Play targetSdk to API 36.")
+    gradle.write_text(gradle_source, encoding="utf-8")
 rule_line = 'proguardFiles("proguard-rules.pro")'
 if rule_line not in gradle_source:
     match = re.search(r"(?m)^([ \t]*)release[ \t]*\{[ \t]*$", gradle_source)
