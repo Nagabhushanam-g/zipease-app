@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'services/ad_service.dart';
 import 'services/archive_service.dart';
+import 'services/consent_service.dart';
 import 'services/archive_library.dart';
 import 'screens/my_files_screen.dart';
 import 'services/archive_file_types.dart';
@@ -56,6 +57,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final _ads = InterstitialCoordinator();
   bool _busy = false;
   bool _adsReady = false;
+  bool _privacyOptionsRequired = false;
+  bool _adInitializationStarted = false;
   bool _openingZip = false;
   String _status = '';
 
@@ -75,13 +78,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _initializeAds() async {
-    // Build with --dart-define=ZIPEASE_ENABLE_ADS=false to diagnose devices
-    // where Android's Google Mobile Ads SDK fails during initialization.
     const adsEnabled = bool.fromEnvironment(
-      'ZIPEASE_ENABLE_ADS',
-      defaultValue: true,
+      'ZIPEASE_ENABLE_ADS', defaultValue: true,
     );
     if (!adsEnabled || !mounted) return;
+    if (TestAds.playRelease) {
+      final allowed = await AdConsent.canLoadAds();
+      final privacyOptions = await AdConsent.privacyOptionsRequired();
+      if (!mounted) return;
+      setState(() => _privacyOptionsRequired = privacyOptions);
+      if (!allowed) return;
+    }
+    _ads.setAllowed(true);
+    await _startAdSdk();
+  }
+
+  Future<void> _startAdSdk() async {
+    if (_adInitializationStarted || !mounted) return;
+    _adInitializationStarted = true;
     try {
       await MobileAds.instance.initialize().timeout(
         const Duration(seconds: 12),
@@ -90,9 +104,58 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _adsReady = true);
       _ads.preload();
     } catch (error) {
-      // Optional advertisements must never prevent ZIP and unzip from working.
-      debugPrint('ZipEase: ads unavailable; continuing without ads: $error');
+      debugPrint('ZipEase: ads unavailable; ZIP processing continues: $error');
+      _adInitializationStarted = false;
     }
+  }
+
+  void _openAdPrivacyOptions() {
+    AdConsent.showPrivacyOptions(() async {
+      if (!mounted) return;
+      final allowed = await ConsentInformation.instance.canRequestAds();
+      if (!mounted) return;
+      _ads.setAllowed(allowed);
+      if (!allowed) {
+        setState(() => _adsReady = false);
+      } else {
+        if (_adInitializationStarted) {
+          setState(() => _adsReady = true);
+          _ads.preload();
+        } else {
+          await _startAdSdk();
+        }
+      }
+    });
+  }
+
+  void _showPrivacyInformation() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('ZipEase Privacy'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'Your files are processed on this device. Created ZIPs, extracted '
+            'folders, and backup copies remain local unless you choose to '
+            'export or share them. ZipEase does not upload archive contents '
+            'to a developer server.\n\n'
+            'When advertisements are enabled, Google Mobile Ads may process '
+            'device identifiers, diagnostics, and ad-interaction data under '
+            'Google’s advertising and privacy policies. Consent choices are '
+            'managed through Google’s privacy form where required.\n\n'
+            'Removing ZipEase deletes private My Files storage, so export a '
+            'backup before uninstalling. Refer to the public privacy policy '
+            'in the Google Play listing for full disclosures.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -289,10 +352,31 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('ZipEase', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(onPressed: () => showAboutDialog(context: context,
-          applicationName: 'ZipEase', applicationVersion: '0.1.0',
-          children: [const Text('Free ZIP & UnZIP utility. All archive processing stays on your device. Test advertisements only.')]),
-          icon: const Icon(Icons.info_outline), tooltip: 'About ZipEase')],
+        actions: [
+          if (_privacyOptionsRequired)
+            IconButton(
+              onPressed: _openAdPrivacyOptions,
+              tooltip: 'Ad privacy choices',
+              icon: const Icon(Icons.shield_outlined),
+            ),
+          IconButton(
+            onPressed: _showPrivacyInformation,
+            tooltip: 'Privacy information',
+            icon: const Icon(Icons.privacy_tip_outlined),
+          ),
+          IconButton(
+            onPressed: () => showAboutDialog(
+              context: context,
+              applicationName: 'ZipEase',
+              applicationVersion: '1.0.0',
+              children: [const Text(
+                'Free ZIP compression and extraction with on-device file storage.',
+              )],
+            ),
+            icon: const Icon(Icons.info_outline),
+            tooltip: 'About ZipEase',
+          ),
+        ],
       ),
       bottomNavigationBar: _adsReady ? const TestBanner() : null,
       body: SafeArea(
