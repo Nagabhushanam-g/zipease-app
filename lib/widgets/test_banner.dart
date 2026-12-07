@@ -44,7 +44,7 @@ class _TestBannerState extends State<TestBanner> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Advertisement · Test', style: TextStyle(fontSize: 10, color: Colors.black54)),
+          Text(TestAds.playRelease ? 'Advertisement' : 'Advertisement · Test', style: const TextStyle(fontSize: 10, color: Colors.black54)),
           SizedBox(width: _ad!.size.width.toDouble(), height: _ad!.size.height.toDouble(), child: AdWidget(ad: _ad!)),
         ],
       ),
