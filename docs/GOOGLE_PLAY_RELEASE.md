@@ -1,0 +1,57 @@
+# ZipEase — Google Play Release Checklist (December 2026)
+
+**Project:** ZipEase Android, package `com.zipease.zipease`
+**Version:** 1.0.0; production AABs use a monotonic versionCode starting at 100001.
+**Build source:** `.github/workflows/play-aab.yml` (manual dispatch only).
+**Existing direct APK:** `.github/workflows/build-apk.yml` remains independent.
+
+## Verified in source, not yet verified in Play Console
+- ZIP compression/extraction, nested folders, My Files backup/restore and update retention are implemented, with unit tests.
+- Signed direct APK workflow completed through build #46, including emulator checks.
+- Production Android projects explicitly target **API 36**.
+- Production Android manifest excludes `REQUEST_INSTALL_PACKAGES`; the Play build hides the **Install APK** action. Direct APK users retain that feature.
+- Production AdMob app ID and banner/interstitial units must be genuine publisher IDs; the AAB workflow rejects empty IDs and Google's sample IDs.
+- Play advertising requests use Google's UMP consent gate; if consent is unavailable, ZIP processing continues but ads do not load.
+- Direct APK builds still use Google's sample ad IDs for testing.
+- App processing runs locally, with no ZipEase developer file-upload backend. Users may export/share files through Android's document picker.
+
+## Publisher action — required BEFORE launching Play AAB workflow
+1. Create the ZipEase app in your existing **AdMob** account. Link it to its Google Play listing when available.
+2. Create the Android **App ID**, **Banner Ad Unit**, and **Interstitial Ad Unit**. In **GitHub → zipease-app → Settings → Secrets and variables → Actions → Repository secrets**, add:
+   - `ZIPEASE_ADMOB_APP_ID` in form `ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY`
+   - `ZIPEASE_ADMOB_BANNER_ID` in form `ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY`
+   - `ZIPEASE_ADMOB_INTERSTITIAL_ID` in form `ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY`
+   *Do not reuse Google's public test IDs. Do not post sensitive signing values in issues or chat.*
+3. In AdMob **Privacy & messaging**, configure the required consent/privacy messages and confirm they work on test devices before serving real ads.
+4. Confirm the existing permanent release-signing secrets remain available: `ZIPEASE_RELEASE_KEYSTORE_BASE64` and `ZIPEASE_RELEASE_PASSWORD`. Keep multiple private backups of the keystore and password.
+5. Build the AAB using **GitHub Actions → Build ZipEase Google Play AAB → Run workflow**. If any required AdMob ID or signing value is missing, the workflow intentionally fails **before** publication. Download the `zipease-play-aab-*` artifact after a successful run.
+6. Upload the signed `app-release.aab` to the **Google Play internal testing** track. Enable Play App Signing as directed by Play Console. The `.aab` is intended for Play; use direct APK artifacts only for sideload testing.
+
+## Mandatory Play Console and policy steps
+- Confirm app name, developer contact, support email, category, country availability and target audience.
+- Host a **public, HTTPS privacy policy URL** and provide it in Play Console. An in-app privacy information page exists but does not substitute for the hosted policy. The privacy policy must describe Google Mobile Ads, data handled by the SDK, local processing, backups, exports and contact methods. Verify the declaration against the **actual merged Android manifest, dependencies and SDK behavior** before answering the Data safety questionnaire.
+- Complete **App content → Data safety**, **Ads**, **Content rating**, **Target audience**, **App access**, and any additional policy declarations shown. Do not claim the app collects no data when Google advertising SDKs are enabled.
+- Prepare a 512 × 512 store icon, a 1024 × 500 feature graphic if requested, and authentic screenshots from the release on a phone. Use accurately branded assets.
+- Publish **app-ads.txt** at the root of an authorized publisher website, register that domain appropriately, and verify it in AdMob.
+- New personal Google Play developer accounts created after Nov 13, 2023 generally need a closed test with **12 opted-in testers continuously for 14 days** before requesting production access. Check the app's Play Console eligibility; internal testing alone does not meet that requirement.
+- Current Google Play new app and update submissions require target API 36+ (Android 16), as of August 31, 2026.
+
+## Final release QA on an actual Android phone
+- Install the new app via **Play internal testing**. Test create ZIP, extract, encrypted ZIP extraction, nested/empty directories, Open with, Share, Save to device and duplicate filenames.
+- Test low-storage and invalid/corrupt/unsafe ZIPs; confirm the 1 GiB extraction safety limit is communicated.
+- Create, export and restore a My Files backup, confirming original data remains untouched. Test updating the Play installation to a higher versionCode.
+- Check that no **Install APK** control is shown in the Play build and that the final merged manifest does not request `REQUEST_INSTALL_PACKAGES`.
+- Verify banner and interstitial test behavior and consent options for relevant regions, respecting AdMob policies; **never click live ads during testing**. Monitor crashes and ANRs in Play Console.
+- Validate the app under API 36 target with Android 16 or higher hardware/emulator; existing API 35 CI smoke tests are not sufficient for target 36 behavior.
+
+## Blockers before public production rollout
+- Real AdMob IDs, UMP messages, hosted privacy policy, app-ads.txt and Play Console declarations are not yet evidenced as configured.
+- No Play AAB artifact has been independently built or installed in a Play internal testing track.
+- Physical device/closed test results and production access are not yet verified.
+
+## Official documentation
+- Target API: https://support.google.com/googleplay/android-developer/answer/11926878
+- New personal account testing: https://support.google.com/googleplay/android-developer/answer/14151465
+- Install permission policy: https://support.google.com/googleplay/android-developer/answer/12085295
+- UMP Flutter: https://developers.google.com/admob/flutter/privacy
+- Privacy and user data: https://support.google.com/googleplay/android-developer/answer/10144311
