@@ -1,10 +1,24 @@
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-/// Google's public TEST units. Never substitute live production units for testing.
+/// CI APKs use public test units. Play bundles MUST be explicitly built with
+/// the publisher's live ad unit IDs; the Play workflow checks both values.
 class TestAds {
+  static const playRelease = bool.fromEnvironment(
+    'ZIPEASE_PLAY_RELEASE', defaultValue: false,
+  );
+  static const _liveBanner = String.fromEnvironment(
+    'ZIPEASE_ADMOB_BANNER_ID', defaultValue: '',
+  );
+  static const _liveInterstitial = String.fromEnvironment(
+    'ZIPEASE_ADMOB_INTERSTITIAL_ID', defaultValue: '',
+  );
   static const androidAppId = 'ca-app-pub-3940256099942544~3347511713';
-  static const banner = 'ca-app-pub-3940256099942544/6300978111';
-  static const interstitial = 'ca-app-pub-3940256099942544/1033173712';
+  static String get banner => playRelease
+      ? _liveBanner
+      : 'ca-app-pub-3940256099942544/6300978111';
+  static String get interstitial => playRelease
+      ? _liveInterstitial
+      : 'ca-app-pub-3940256099942544/1033173712';
 }
 
 class InterstitialCoordinator {
