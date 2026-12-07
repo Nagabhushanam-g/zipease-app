@@ -26,9 +26,18 @@ class InterstitialCoordinator {
   int _successfulExports = 0;
   bool _loading = false;
   bool _disposed = false;
+  bool _allowed = !TestAds.playRelease;
+
+  void setAllowed(bool allowed) {
+    _allowed = allowed;
+    if (!allowed) {
+      _loaded?.dispose();
+      _loaded = null;
+    }
+  }
 
   void preload() {
-    if (_loading || _loaded != null || _disposed) return;
+    if (_loading || _loaded != null || _disposed || !_allowed) return;
     _loading = true;
     InterstitialAd.load(
       adUnitId: TestAds.interstitial,
@@ -36,7 +45,7 @@ class InterstitialCoordinator {
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           _loading = false;
-          if (_disposed) { ad.dispose(); return; }
+          if (_disposed || !_allowed) { ad.dispose(); return; }
           _loaded = ad;
         },
         onAdFailedToLoad: (error) { _loading = false; },
@@ -46,6 +55,7 @@ class InterstitialCoordinator {
 
   /// Only after successfully EXPORTING, and at most every fourth export.
   void onSuccessfulExport() {
+    if (!_allowed) return;
     _successfulExports++;
     if (_successfulExports % 4 != 0) return;
     final ad = _loaded;
