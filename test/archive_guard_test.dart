@@ -30,4 +30,39 @@ void main() {
       ArchiveFile.bytes('data.txt', [1]), ArchiveFile.bytes('data.txt', [2]),
     ]), throwsFormatException);
   });
+  test('rejects a file used as a parent directory, in either order', () {
+    final conflict = [
+      ArchiveFile.bytes('records', [1, 2]),
+      ArchiveFile.bytes('records/2026/report.txt', [3]),
+    ];
+    expect(() => ArchiveGuard.validate(conflict), throwsFormatException);
+    expect(() => ArchiveGuard.validate(conflict.reversed),
+        throwsFormatException);
+  });
+
+  test('rejects directory entries nested under a regular file', () {
+    expect(() => ArchiveGuard.validate([
+      ArchiveFile.bytes('pictures', [1]),
+      ArchiveFile.directory('pictures/holidays/'),
+    ]), throwsFormatException);
+  });
+
+  test('rejects control characters in ZIP entry names', () {
+    for (final name in ['bad\nname.txt', 'bad\tname.txt', 'bad\u007fname.txt']) {
+      expect(() => ArchiveGuard.validate([
+        ArchiveFile.bytes(name, [1]),
+      ]), throwsFormatException);
+    }
+  });
+
+  test('allows nested directories and files when no collision exists', () {
+    ArchiveGuard.validate([
+      ArchiveFile.directory('records/'),
+      ArchiveFile.directory('records/2026/'),
+      ArchiveFile.bytes('records/2026/report.txt', [3]),
+      ArchiveFile.bytes('records/summary.txt', [4]),
+    ]);
+  });
+
+
 }

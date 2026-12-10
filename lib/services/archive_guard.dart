@@ -9,6 +9,7 @@ class ArchiveGuard {
     var count = 0;
     var total = 0;
     final names = <String>{};
+    final files = <String>{};
 
     for (final entry in entries) {
       count++;
@@ -18,7 +19,7 @@ class ArchiveGuard {
       final name = entry.name;
       if (name.isEmpty ||
           name.contains('\\') ||
-          name.contains('\u0000') ||
+          RegExp(r'[\x00-\x1F\x7F]').hasMatch(name) ||
           name.startsWith('/') ||
           RegExp(r'^[A-Za-z]:').hasMatch(name)) {
         throw FormatException('Unsafe file name in ZIP: $name');
@@ -37,12 +38,28 @@ class ArchiveGuard {
       if (path.isEmpty || !names.add(path)) {
         throw FormatException('Duplicate or empty file name: $name');
       }
+      if (entry.isFile) files.add(path);
       if (entry.size < 0 || entry.size > maxExpandedBytes) {
         throw const FormatException('An archive entry is too large.');
       }
       total += entry.size;
       if (total > maxExpandedBytes) {
         throw const FormatException('The extracted contents exceed the 1 GiB safety limit.');
+      }
+    }
+
+    // A ZIP must not contain a regular file that is also an ancestor of
+    // another path. For example "reports" and "reports/jan.csv" cannot
+    // coexist on disk; rejecting it before extraction avoids ambiguity,
+    // accidental overwrites and platform-dependent file errors.
+    for (final path in names) {
+      final segments = path.split('/');
+      var prefix = '';
+      for (var i = 0; i < segments.length - 1; i++) {
+        prefix = prefix.isEmpty ? segments[i] : '$prefix/${segments[i]}';
+        if (files.contains(prefix)) {
+          throw FormatException('Conflicting file and folder in ZIP: $path');
+        }
       }
     }
   }
