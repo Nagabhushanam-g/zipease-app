@@ -18,6 +18,7 @@
 ## Automated Play-format preflight (no live ad credentials required)
 - The `play-preflight.yml` workflow runs for Android source changes and can be dispatched manually.
 - It generates the **Play variant** with Google's public test ad identifiers, builds a signed AAB, checks the required API 36 target and app ID, and inspects the merged Android manifest for restricted permissions.
+- The preflight also uses Google's `bundletool` **1.18.2** to generate signed, device-specific APKs from the AAB and installs them on an **Android 16 (API 36) emulator**. It verifies that ZipEase launches, without publishing the test-ad bundle.
 - The preflight AAB is **not uploaded, distributed or approved for Play publication**. It is only a compile and policy-configuration regression check.
 - The separate `play-aab.yml` workflow still requires **your real AdMob identifiers** and validates the final bundle before allowing the upload artifact.
 
