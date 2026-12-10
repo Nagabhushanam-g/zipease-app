@@ -101,6 +101,9 @@ jobs:
             --dart-define=ZIPEASE_ADMOB_INTERSTITIAL_ID="$ZIPEASE_ADMOB_INTERSTITIAL_ID"
           test -s build/app/outputs/bundle/release/app-release.aab
 
+      - name: Verify Play AAB target and merged Android permissions
+        run: python3 tool/verify_play_manifest.py
+
       - name: Upload AAB for Google Play internal testing
         uses: actions/upload-artifact@v4
         with:

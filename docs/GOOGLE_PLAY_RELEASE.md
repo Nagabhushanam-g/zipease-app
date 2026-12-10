@@ -15,6 +15,12 @@
 - Direct APK builds still use Google's sample ad IDs for testing.
 - App processing runs locally, with no ZipEase developer file-upload backend. Users may export/share files through Android's document picker.
 
+## Automated Play-format preflight (no live ad credentials required)
+- The `play-preflight.yml` workflow runs for Android source changes and can be dispatched manually.
+- It generates the **Play variant** with Google's public test ad identifiers, builds a signed AAB, checks the required API 36 target and app ID, and inspects the merged Android manifest for restricted permissions.
+- The preflight AAB is **not uploaded, distributed or approved for Play publication**. It is only a compile and policy-configuration regression check.
+- The separate `play-aab.yml` workflow still requires **your real AdMob identifiers** and validates the final bundle before allowing the upload artifact.
+
 ## Publisher action — required BEFORE launching Play AAB workflow
 1. Create the ZipEase app in your existing **AdMob** account. Link it to its Google Play listing when available.
 2. Create the Android **App ID**, **Banner Ad Unit**, and **Interstitial Ad Unit**. In **GitHub → zipease-app → Settings → Secrets and variables → Actions → Repository secrets**, add:

@@ -5,14 +5,19 @@ import os
 import re
 
 play_release = os.environ.get("ZIPEASE_PLAY_RELEASE", "").lower() == "true"
+play_preflight = os.environ.get("ZIPEASE_PLAY_PREFLIGHT", "").lower() == "true"
+if play_preflight and not play_release:
+    raise SystemExit("A Play preflight must use Play release settings.")
 test_admob_app_id = "ca-app-pub-3940256099942544~3347511713"
 admob_app_id = (os.environ.get("ZIPEASE_ADMOB_APP_ID", "").strip()
                 if play_release else test_admob_app_id)
-if play_release and (
+if play_release and not play_preflight and (
     not re.fullmatch(r"ca-app-pub-[0-9]{16}~[0-9]{10}", admob_app_id)
     or admob_app_id == test_admob_app_id
 ):
     raise SystemExit("Play release requires a real ZIPEASE_ADMOB_APP_ID.")
+if play_preflight and admob_app_id != test_admob_app_id:
+    raise SystemExit("Play preflight must use Google's sample AdMob app ID.")
 
 
 manifest = Path("android/app/src/main/AndroidManifest.xml")

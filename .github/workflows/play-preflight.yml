@@ -1,0 +1,93 @@
+name: ZipEase Google Play preflight (test ads only)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "pubspec.yaml"
+      - "tool/**"
+      - "platform/android/**"
+      - ".github/workflows/play-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  play-preflight:
+    name: Validate Play AAB and merged Android manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Check out ZipEase
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Play-mode Android project with public test IDs
+        env:
+          ZIPEASE_PLAY_RELEASE: "true"
+          ZIPEASE_PLAY_PREFLIGHT: "true"
+          ZIPEASE_ADMOB_APP_ID: "ca-app-pub-3940256099942544~3347511713"
+        run: bash tool/bootstrap_android.sh
+
+      - name: Static analysis and unit tests
+        run: |
+          flutter pub get
+          dart format lib test
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Restore permanent release signing key
+        env:
+          ZIPEASE_RELEASE_KEYSTORE_BASE64: ${{ secrets.ZIPEASE_RELEASE_KEYSTORE_BASE64 }}
+          ZIPEASE_RELEASE_PASSWORD: ${{ secrets.ZIPEASE_RELEASE_PASSWORD }}
+        shell: bash
+        run: |
+          if [[ -z "$ZIPEASE_RELEASE_KEYSTORE_BASE64" || -z "$ZIPEASE_RELEASE_PASSWORD" ]]; then
+            echo "::error::Missing permanent ZipEase signing secrets."
+            exit 1
+          fi
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/zipease-release.p12"
+          CLEAN_PASSWORD="$(printf '%s' "$ZIPEASE_RELEASE_PASSWORD" | tr -d '\r\n')"
+          printf '%s' "$ZIPEASE_RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storetype PKCS12 -storepass "$CLEAN_PASSWORD" -alias zipease >/dev/null
+          EXPECTED="36:79:85:1B:F5:5D:7A:48:9C:71:64:0F:A3:2B:8C:88:E0:28:CD:AF:8C:27:FB:16:F6:94:5B:D7:F6:1D:F0:E3"
+          ACTUAL="$(keytool -list -v -keystore "$KEYSTORE" -storetype PKCS12 -storepass "$CLEAN_PASSWORD" -alias zipease | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1)"
+          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "::error::Release signing certificate mismatch."
+            exit 1
+          fi
+          echo "ZIPEASE_RELEASE_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "ZIPEASE_RELEASE_PASSWORD=$CLEAN_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Compile Play-mode AAB using public TEST ad units
+        run: |
+          flutter build appbundle --release \
+            --build-name="1.0.0" \
+            --build-number="$((100000 + GITHUB_RUN_NUMBER))" \
+            --dart-define=ZIPEASE_PLAY_RELEASE=true \
+            --dart-define=ZIPEASE_ADMOB_BANNER_ID=ca-app-pub-3940256099942544/6300978111 \
+            --dart-define=ZIPEASE_ADMOB_INTERSTITIAL_ID=ca-app-pub-3940256099942544/1033173712
+
+      - name: Validate bundle and merged Play permissions
+        env:
+          ZIPEASE_PLAY_PREFLIGHT: "true"
+        run: python3 tool/verify_play_manifest.py
+
+      - name: Ensure preflight bundle is not distributed
+        run: |
+          echo "Preflight contains Google public test ad identifiers."
+          echo "No preflight AAB is uploaded as an artifact or published."
