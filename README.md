@@ -29,6 +29,7 @@ The separate, manually triggered `play-aab.yml` generates a signed `.aab` **only
 - [Privacy policy draft](docs/PRIVACY_POLICY_DRAFT.md)
 - [Permanent signing instructions](docs/ANDROID_SIGNING_SETUP.md)
 - [Launcher icon details](docs/APP_ICON.md)
+- [Safe, manual Firebase Hosting deployment](.github/workflows/publish-website.yml)
 
 ## Privacy website and AdMob app-ads.txt
 

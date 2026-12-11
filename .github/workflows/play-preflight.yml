@@ -116,6 +116,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+      - name: Upload real Android 16 app screen for visual review
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zipease-android16-home-screenshot-${{ github.run_number }}
+          path: zipease-play-home-android16.png
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Ensure preflight bundle is not distributed
         run: |
           echo "Preflight contains Google public test ad identifiers."

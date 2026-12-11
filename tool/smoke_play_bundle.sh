@@ -65,5 +65,23 @@ if ! echo "$ACTIVITY" | grep -E "(ResumedActivity|topResumedActivity|mResumedAct
   fi
 fi
 
+# Capture a genuine screen from the Android 16 Play-mode test build.
+# This may include test advertising; it is for review, not automatic publication.
+SCREENSHOT="$GITHUB_WORKSPACE/zipease-play-home-android16.png"
+adb exec-out screencap -p > "$SCREENSHOT"
+python3 - "$SCREENSHOT" <<'PY'
+from pathlib import Path
+import struct
+import sys
+p = Path(sys.argv[1])
+raw = p.read_bytes()
+if raw[:8] != bytes.fromhex('89504e470d0a1a0a') or raw[12:16] != b'IHDR':
+    raise SystemExit('::error::Android screenshot is not a PNG.')
+w, h = struct.unpack('>II', raw[16:24])
+if min(w, h) < 320 or max(w, h) > 3840:
+    raise SystemExit(f'::error::Screenshot dimensions out of range: {w}x{h}')
+print(f'Captured actual Android 16 ZipEase screen: {w}x{h}')
+PY
+
 echo "SUCCESS: signed AAB -> device APKs -> API 36 installation and launch."
 echo "This is a TEST-ADS preflight only; do not publish the bundle."

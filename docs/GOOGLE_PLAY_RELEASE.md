@@ -20,6 +20,7 @@
 - The `play-preflight.yml` workflow runs for Android source changes and can be dispatched manually.
 - It generates the **Play variant** with Google's public test ad identifiers, builds a signed AAB, checks the required API 36 target and app ID, and inspects the merged Android manifest for restricted permissions.
 - The preflight also uses Google's `bundletool` **1.18.2** to generate signed, device-specific APKs from the AAB and installs them on an **Android 16 (API 36) emulator**. It verifies that ZipEase launches, without publishing the test-ad bundle.
+- A successful preflight saves a **real Android 16 screenshot** in a review artifact. It may display public test ads and must be reviewed before being used in a Play Store listing. Google Play requires at least two genuine screenshots matching its asset rules.
 - The preflight AAB is **not uploaded, distributed or approved for Play publication**. It is only a compile and policy-configuration regression check.
 - The separate `play-aab.yml` workflow still requires **your real AdMob identifiers** and validates the final bundle before allowing the upload artifact.
 
@@ -48,6 +49,7 @@ content and verified contact details.
 
 ## Mandatory Play Console and policy steps
 - Confirm app name, developer contact, support email, category, country availability and target audience.
+- A dedicated ZipEase Firebase Hosting project can be configured through the guarded, manually triggered `publish-website.yml` workflow. It requires the authorized publisher information, separate Firebase credentials, and explicit deployment confirmation.
 - Host a **public, HTTPS privacy policy URL** and provide it in Play Console. An in-app privacy information page exists but does not substitute for the hosted policy. The privacy policy must describe Google Mobile Ads, data handled by the SDK, local processing, backups, exports and contact methods. Verify the declaration against the **actual merged Android manifest, dependencies and SDK behavior** before answering the Data safety questionnaire.
 - Complete **App content → Data safety**, **Ads**, **Content rating**, **Target audience**, **App access**, and any additional policy declarations shown. Do not claim the app collects no data when Google advertising SDKs are enabled.
 - Prepare a 512 × 512 store icon, a 1024 × 500 feature graphic if requested, and authentic screenshots from the release on a phone. Use accurately branded assets.

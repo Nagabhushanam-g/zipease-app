@@ -1,0 +1,122 @@
+name: Publish ZipEase privacy website (manual only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Type PUBLISH_ZIPEASE to deploy to the dedicated ZipEase Firebase project"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  hosting:
+    name: Publish approved ZipEase privacy website and app-ads.txt
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate project separation and publisher settings
+        env:
+          DEPLOY_CONFIRMATION: ${{ inputs.confirm_deploy }}
+          ZIPEASE_FIREBASE_PROJECT_ID: ${{ vars.ZIPEASE_FIREBASE_PROJECT_ID }}
+          ZIPEASE_PUBLISHER_NAME: ${{ vars.ZIPEASE_PUBLISHER_NAME }}
+          ZIPEASE_SUPPORT_EMAIL: ${{ vars.ZIPEASE_SUPPORT_EMAIL }}
+          ZIPEASE_ADMOB_PUBLISHER_ID: ${{ vars.ZIPEASE_ADMOB_PUBLISHER_ID }}
+          ZIPEASE_FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.ZIPEASE_FIREBASE_SERVICE_ACCOUNT_JSON }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          project = os.environ.get('ZIPEASE_FIREBASE_PROJECT_ID', '').strip()
+          if os.environ.get('DEPLOY_CONFIRMATION') != 'PUBLISH_ZIPEASE':
+              raise SystemExit('::error::Type PUBLISH_ZIPEASE to confirm the hosting deployment.')
+          if not re.fullmatch(r'zipease-[a-z0-9-]{3,27}', project):
+              raise SystemExit('::error::Use a dedicated Firebase project ID beginning with zipease-. Never select another app project.')
+          if project == 'docutils-pro-c00a1':
+              raise SystemExit('::error::Do not modify the DocUtils Pro Hosting project.')
+          raw = os.environ.get('ZIPEASE_FIREBASE_SERVICE_ACCOUNT_JSON', '').strip()
+          if not raw:
+              raise SystemExit('::error::Missing ZIPEASE_FIREBASE_SERVICE_ACCOUNT_JSON repository secret.')
+          try:
+              credentials = json.loads(raw)
+          except json.JSONDecodeError:
+              raise SystemExit('::error::Firebase service account secret is not JSON.')
+          if credentials.get('type') != 'service_account' or credentials.get('project_id') != project:
+              raise SystemExit('::error::Firebase service account project ID must match dedicated ZipEase project.')
+          for key in ('ZIPEASE_PUBLISHER_NAME', 'ZIPEASE_SUPPORT_EMAIL',
+                      'ZIPEASE_ADMOB_PUBLISHER_ID'):
+              if not os.getenv(key, '').strip():
+                  raise SystemExit(f'::error::Set the public Actions repository variable {key}.')
+          location = Path(os.environ['RUNNER_TEMP']) / 'zipease-hosting-service-account.json'
+          location.write_text(raw, encoding='utf-8')
+          location.chmod(0o600)
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as env:
+              env.write(f'GOOGLE_APPLICATION_CREDENTIALS={location}\n')
+          print(f'Publishing ONLY ZipEase website to dedicated Firebase project: {project}')
+          PY
+
+      - name: Generate approved privacy site and app-ads.txt
+        env:
+          ZIPEASE_PUBLISHER_NAME: ${{ vars.ZIPEASE_PUBLISHER_NAME }}
+          ZIPEASE_SUPPORT_EMAIL: ${{ vars.ZIPEASE_SUPPORT_EMAIL }}
+          ZIPEASE_ADMOB_PUBLISHER_ID: ${{ vars.ZIPEASE_ADMOB_PUBLISHER_ID }}
+        shell: bash
+        run: |
+          python3 -m unittest discover -s tool -p 'test_prepare_website.py'
+          python3 tool/prepare_website.py \
+            --publisher "$ZIPEASE_PUBLISHER_NAME" \
+            --email "$ZIPEASE_SUPPORT_EMAIL" \
+            --admob-publisher-id "$ZIPEASE_ADMOB_PUBLISHER_ID"
+          test -s hosting/dist/index.html
+          test -s hosting/dist/privacy.html
+          test -s hosting/dist/app-ads.txt
+
+      - name: Set up Node.js for Firebase CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Deploy only Firebase Hosting for ZipEase
+        env:
+          ZIPEASE_FIREBASE_PROJECT_ID: ${{ vars.ZIPEASE_FIREBASE_PROJECT_ID }}
+        shell: bash
+        run: |
+          npx --yes firebase-tools@latest deploy \
+            --only hosting \
+            --project "$ZIPEASE_FIREBASE_PROJECT_ID" \
+            --non-interactive
+
+      - name: Confirm public privacy page and authorized app-ads.txt
+        env:
+          ZIPEASE_FIREBASE_PROJECT_ID: ${{ vars.ZIPEASE_FIREBASE_PROJECT_ID }}
+          ZIPEASE_ADMOB_PUBLISHER_ID: ${{ vars.ZIPEASE_ADMOB_PUBLISHER_ID }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import urllib.request
+          project = os.environ['ZIPEASE_FIREBASE_PROJECT_ID']
+          root = f'https://{project}.web.app/'
+          for path in ('privacy.html', 'app-ads.txt'):
+              request = urllib.request.Request(root + path,
+                  headers={'User-Agent': 'ZipEase-Hosting-Verification/1.0'})
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  body = response.read(300000).decode('utf-8', 'replace')
+              if path == 'privacy.html' and ('ZipEase' not in body or
+                  'Privacy Policy' not in body):
+                  raise SystemExit('::error::Deployed privacy website failed content validation.')
+              if path == 'app-ads.txt' and (
+                  f"google.com, {os.environ['ZIPEASE_ADMOB_PUBLISHER_ID']}, DIRECT, f08c47fec0942fa0"
+                  not in body):
+                  raise SystemExit('::error::Deployed app-ads.txt does not match the publisher.')
+              print(f'Public URL verified: {root}{path}')
+          PY
