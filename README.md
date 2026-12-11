@@ -30,6 +30,12 @@ The separate, manually triggered `play-aab.yml` generates a signed `.aab` **only
 - [Permanent signing instructions](docs/ANDROID_SIGNING_SETUP.md)
 - [Launcher icon details](docs/APP_ICON.md)
 
+## Privacy website and AdMob app-ads.txt
+
+The repo includes a static privacy-policy and app-ads.txt website generator, but **nothing is published automatically**. The generator requires the approved public publisher name and support email, and rejects Google's sample AdMob publisher ID. Use a dedicated Firebase Hosting site to avoid replacing another app's website.
+
+See [ZipEase Hosting Setup](docs/WEBSITE_HOSTING_SETUP.md) for generation, tests, deployment and validation.
+
 **Production has not been published or approved.** Real AdMob identifiers, UMP consent messages, hosted privacy policy, app-ads.txt, Play Console forms, Play testing and device QA remain prerequisites.
 
 ## Local development

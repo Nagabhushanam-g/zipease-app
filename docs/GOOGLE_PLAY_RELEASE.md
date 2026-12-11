@@ -7,7 +7,7 @@
 
 ## Verified in source, not yet verified in Play Console
 - ZIP compression/extraction, nested folders, My Files backup/restore and update retention are implemented, with unit tests.
-- Signed direct APK workflow completed through build #46, including emulator checks.
+- Signed direct APK workflow completed through build #61, including emulator checks.
 - Production Android projects explicitly target **API 36**.
 - Production Android manifest excludes `REQUEST_INSTALL_PACKAGES`; the Play build hides the **Install APK** action. Direct APK users retain that feature.
 - Production AdMob app ID and banner/interstitial units must be genuine publisher IDs; the AAB workflow rejects empty IDs and Google's sample IDs.
@@ -21,6 +21,16 @@
 - The preflight also uses Google's `bundletool` **1.18.2** to generate signed, device-specific APKs from the AAB and installs them on an **Android 16 (API 36) emulator**. It verifies that ZipEase launches, without publishing the test-ad bundle.
 - The preflight AAB is **not uploaded, distributed or approved for Play publication**. It is only a compile and policy-configuration regression check.
 - The separate `play-aab.yml` workflow still requires **your real AdMob identifiers** and validates the final bundle before allowing the upload artifact.
+
+## Ready-to-deploy privacy website package
+
+The repository now includes `tool/prepare_website.py`, `firebase.json`,
+and [website hosting instructions](WEBSITE_HOSTING_SETUP.md).
+The generator validates the publisher name, contact email and optional
+AdMob publisher ID before creating `hosting/dist/privacy.html` and
+`hosting/dist/app-ads.txt`. It does **not** deploy automatically.
+Do not publish the privacy page until the account owner approves its
+content and verified contact details.
 
 ## Publisher action — required BEFORE launching Play AAB workflow
 1. Create the ZipEase app in your existing **AdMob** account. Link it to its Google Play listing when available.
