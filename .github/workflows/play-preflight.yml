@@ -83,7 +83,8 @@ jobs:
             --build-number="$((100000 + GITHUB_RUN_NUMBER))" \
             --dart-define=ZIPEASE_PLAY_RELEASE=true \
             --dart-define=ZIPEASE_ADMOB_BANNER_ID=ca-app-pub-3940256099942544/6300978111 \
-            --dart-define=ZIPEASE_ADMOB_INTERSTITIAL_ID=ca-app-pub-3940256099942544/1033173712
+            --dart-define=ZIPEASE_ADMOB_INTERSTITIAL_ID=ca-app-pub-3940256099942544/1033173712 \
+            --dart-define=ZIPEASE_PRIVACY_POLICY_URL=https://example.com/zipease/privacy
 
       - name: Validate bundle and merged Play permissions
         env:

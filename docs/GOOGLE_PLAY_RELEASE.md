@@ -12,6 +12,7 @@
 - Production Android manifest excludes `REQUEST_INSTALL_PACKAGES`; the Play build hides the **Install APK** action. Direct APK users retain that feature.
 - Production AdMob app ID and banner/interstitial units must be genuine publisher IDs; the AAB workflow rejects empty IDs and Google's sample IDs.
 - Play advertising requests use Google's UMP consent gate; if consent is unavailable, ZIP processing continues but ads do not load.
+- The in-app privacy screen can open the public privacy policy webpage once its real HTTPS URL is configured.
 - Direct APK builds still use Google's sample ad IDs for testing.
 - App processing runs locally, with no ZipEase developer file-upload backend. Users may export/share files through Android's document picker.
 
@@ -40,9 +41,10 @@ content and verified contact details.
    - `ZIPEASE_ADMOB_INTERSTITIAL_ID` in form `ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY`
    *Do not reuse Google's public test IDs. Do not post sensitive signing values in issues or chat.*
 3. In AdMob **Privacy & messaging**, configure the required consent/privacy messages and confirm they work on test devices before serving real ads.
-4. Confirm the existing permanent release-signing secrets remain available: `ZIPEASE_RELEASE_KEYSTORE_BASE64` and `ZIPEASE_RELEASE_PASSWORD`. Keep multiple private backups of the keystore and password.
-5. Build the AAB using **GitHub Actions → Build ZipEase Google Play AAB → Run workflow**. If any required AdMob ID or signing value is missing, the workflow intentionally fails **before** publication. Download the `zipease-play-aab-*` artifact after a successful run.
-6. Upload the signed `app-release.aab` to the **Google Play internal testing** track. Enable Play App Signing as directed by Play Console. The `.aab` is intended for Play; use direct APK artifacts only for sideload testing.
+4. After deploying the privacy website, add a **GitHub Actions repository variable** named `ZIPEASE_PRIVACY_POLICY_URL` at **Settings → Secrets and variables → Actions → Variables**. Use the published HTTPS URL (e.g. `https://YOUR_ZIPEASE_SITE.web.app/privacy.html`). This public URL is not a secret. The production workflow verifies that it is an accessible HTML page identifying ZipEase and adds a direct link to the in-app privacy screen. Never use a placeholder URL.
+5. Confirm the existing permanent release-signing secrets remain available: `ZIPEASE_RELEASE_KEYSTORE_BASE64` and `ZIPEASE_RELEASE_PASSWORD`. Keep multiple private backups of the keystore and password.
+6. Build the AAB using **GitHub Actions → Build ZipEase Google Play AAB → Run workflow**. If any required AdMob ID or signing value is missing, the workflow intentionally fails **before** publication. Download the `zipease-play-aab-*` artifact after a successful run.
+7. Upload the signed `app-release.aab` to the **Google Play internal testing** track. Enable Play App Signing as directed by Play Console. The `.aab` is intended for Play; use direct APK artifacts only for sideload testing.
 
 ## Mandatory Play Console and policy steps
 - Confirm app name, developer contact, support email, category, country availability and target audience.

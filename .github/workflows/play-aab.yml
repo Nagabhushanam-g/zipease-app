@@ -29,6 +29,7 @@ jobs:
 
       - name: Require live AdMob IDs and signing secrets
         env:
+          ZIPEASE_PRIVACY_POLICY_URL: ${{ vars.ZIPEASE_PRIVACY_POLICY_URL }}
           ZIPEASE_ADMOB_APP_ID: ${{ secrets.ZIPEASE_ADMOB_APP_ID }}
           ZIPEASE_ADMOB_BANNER_ID: ${{ secrets.ZIPEASE_ADMOB_BANNER_ID }}
           ZIPEASE_ADMOB_INTERSTITIAL_ID: ${{ secrets.ZIPEASE_ADMOB_INTERSTITIAL_ID }}
@@ -37,7 +38,7 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import os, re
+          import os, re, urllib.parse, urllib.request
           expected = {
               'ZIPEASE_ADMOB_APP_ID': r'ca-app-pub-[0-9]{16}~[0-9]{10}',
               'ZIPEASE_ADMOB_BANNER_ID': r'ca-app-pub-[0-9]{16}/[0-9]{10}',
@@ -50,7 +51,24 @@ jobs:
           for key in ('ZIPEASE_RELEASE_KEYSTORE_BASE64', 'ZIPEASE_RELEASE_PASSWORD'):
               if not os.getenv(key, '').strip():
                   raise SystemExit(f'::error::Missing {key} Actions repository secret.')
-          print('Live identifiers and permanent signing secrets configured.')
+          policy_url = os.getenv('ZIPEASE_PRIVACY_POLICY_URL', '').strip()
+          parts = urllib.parse.urlsplit(policy_url)
+          if (parts.scheme != 'https' or not parts.hostname or
+              parts.hostname in {'localhost', '127.0.0.1'} or
+              parts.hostname.endswith(('.example', '.test', '.local'))):
+              raise SystemExit('::error::Set public ZIPEASE_PRIVACY_POLICY_URL in Actions repository variables.')
+          try:
+              request = urllib.request.Request(
+                  policy_url, headers={'User-Agent': 'ZipEase-Play-Release-Check/1.0'},
+              )
+              with urllib.request.urlopen(request, timeout=20) as reply:
+                  mime = reply.headers.get_content_type()
+                  body = reply.read(200000).decode('utf-8', 'ignore')
+              if mime != 'text/html' or 'ZipEase' not in body:
+                  raise ValueError('Privacy page must be HTML and identify ZipEase')
+          except Exception as error:
+              raise SystemExit(f'::error::ZipEase privacy policy is not publicly accessible: {error}')
+          print('Live AdMob IDs, signing secrets and public privacy policy verified.')
           PY
 
       - name: Generate Play Android project targeting API 36
@@ -88,6 +106,7 @@ jobs:
 
       - name: Build signed Android App Bundle
         env:
+          ZIPEASE_PRIVACY_POLICY_URL: ${{ vars.ZIPEASE_PRIVACY_POLICY_URL }}
           ZIPEASE_ADMOB_BANNER_ID: ${{ secrets.ZIPEASE_ADMOB_BANNER_ID }}
           ZIPEASE_ADMOB_INTERSTITIAL_ID: ${{ secrets.ZIPEASE_ADMOB_INTERSTITIAL_ID }}
         shell: bash
@@ -98,7 +117,8 @@ jobs:
             --build-number="$VERSION_CODE" \
             --dart-define=ZIPEASE_PLAY_RELEASE=true \
             --dart-define=ZIPEASE_ADMOB_BANNER_ID="$ZIPEASE_ADMOB_BANNER_ID" \
-            --dart-define=ZIPEASE_ADMOB_INTERSTITIAL_ID="$ZIPEASE_ADMOB_INTERSTITIAL_ID"
+            --dart-define=ZIPEASE_ADMOB_INTERSTITIAL_ID="$ZIPEASE_ADMOB_INTERSTITIAL_ID" \
+            --dart-define=ZIPEASE_PRIVACY_POLICY_URL="$ZIPEASE_PRIVACY_POLICY_URL"
           test -s build/app/outputs/bundle/release/app-release.aab
 
       - name: Verify Play AAB target and merged Android permissions

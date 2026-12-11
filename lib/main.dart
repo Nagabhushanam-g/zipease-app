@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:path/path.dart' as p;
+import 'package:url_launcher/url_launcher.dart';
 
 import 'services/ad_service.dart';
 import 'services/archive_service.dart';
@@ -53,6 +54,17 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // Set after the approved public privacy website is deployed.
+  static const _privacyPolicyUrl = String.fromEnvironment(
+    'ZIPEASE_PRIVACY_POLICY_URL',
+    defaultValue: '',
+  );
+
+  bool get _hasPublicPrivacyPolicy {
+    final url = Uri.tryParse(_privacyPolicyUrl);
+    return url != null && url.scheme == 'https' && url.host.isNotEmpty;
+  }
+
   final _archiveService = ArchiveService();
   final _ads = InterstitialCoordinator();
   bool _busy = false;
@@ -128,6 +140,27 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _openPrivacyPolicyWebsite() async {
+    final url = Uri.tryParse(_privacyPolicyUrl);
+    if (url == null || url.scheme != 'https' || url.host.isEmpty) return;
+    try {
+      final opened = await launchUrl(
+        url, mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cannot open the privacy policy webpage.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cannot open the privacy policy webpage.')),
+        );
+      }
+    }
+  }
+
   void _showPrivacyInformation() {
     showDialog<void>(
       context: context,
@@ -149,6 +182,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         actions: [
+          if (_hasPublicPrivacyPolicy)
+            TextButton.icon(
+              onPressed: _openPrivacyPolicyWebsite,
+              icon: const Icon(Icons.open_in_new_outlined),
+              label: const Text('Full privacy policy'),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Close'),

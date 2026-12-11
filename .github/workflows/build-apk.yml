@@ -91,7 +91,11 @@ jobs:
           echo "Verified permanent ZipEase signing key and certificate."
 
       - name: Build Android release APK
-        run: flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
+        env:
+          ZIPEASE_PRIVACY_POLICY_URL: ${{ vars.ZIPEASE_PRIVACY_POLICY_URL }}
+        run: |
+          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define=ZIPEASE_PRIVACY_POLICY_URL="$ZIPEASE_PRIVACY_POLICY_URL"
 
       - name: Upload the installable APK
         uses: actions/upload-artifact@v4
