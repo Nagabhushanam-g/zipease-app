@@ -26,6 +26,7 @@ The separate, manually triggered `play-aab.yml` generates a signed `.aab` **only
 
 - [Google Play checklist and actions](docs/GOOGLE_PLAY_RELEASE.md)
 - [Store listing draft](docs/PLAY_STORE_LISTING_DRAFT.md)
+- [Play Console Data safety worksheet](docs/PLAY_DATA_SAFETY_WORKSHEET.md)
 - [Privacy policy draft](docs/PRIVACY_POLICY_DRAFT.md)
 - [Permanent signing instructions](docs/ANDROID_SIGNING_SETUP.md)
 - [Launcher icon details](docs/APP_ICON.md)
