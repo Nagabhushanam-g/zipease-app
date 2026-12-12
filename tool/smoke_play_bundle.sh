@@ -83,23 +83,24 @@ if min(w, h) < 320 or max(w, h) > 3840:
 print(f'Captured actual Android 16 ZipEase screen: {w}x{h}')
 PY
 
-# Capture My Files as a second genuine, unaltered Play-mode screenshot.
-# Locate its on-screen accessibility label rather than assuming tap coordinates.
-# An empty library is still an honest app screen; never fabricate file contents.
-adb shell uiautomator dump /sdcard/zipease-window.xml >/dev/null
-adb exec-out cat /sdcard/zipease-window.xml > "$RUNNER_TEMP/zipease-window.xml"
-python3 - "$RUNNER_TEMP/zipease-window.xml" <<'PY'
+# Attempt a second authentic screen, but do not fail the app-launch validation
+# when Android's accessibility hierarchy omits Flutter's My Files label.
+# Never present a home-screen duplicate as the My Files screen.
+MY_FILES_SCREENSHOT="$GITHUB_WORKSPACE/zipease-play-my-files-android16.png"
+if adb shell uiautomator dump /sdcard/zipease-window.xml >/dev/null 2>&1 && \
+   adb exec-out cat /sdcard/zipease-window.xml > "$RUNNER_TEMP/zipease-window.xml"; then
+  if python3 - "$RUNNER_TEMP/zipease-window.xml" <<'PY'
 import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
-
 root = ET.parse(sys.argv[1]).getroot()
 matches = []
 for node in root.iter('node'):
     label = node.attrib.get('text', '').strip()
     desc = node.attrib.get('content-desc', '').strip()
-    if label == 'My Files' or desc == 'My Files' or desc.startswith('My Files\\n'):
+    # Flutter may merge the title and subtitle into one semantics label.
+    if label == 'My Files' or desc == 'My Files' or desc.startswith(('My Files\\n', 'My Files, ')):
         bounds = node.attrib.get('bounds', '')
         corners = re.fullmatch(r'\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]', bounds)
         if corners:
@@ -107,14 +108,15 @@ for node in root.iter('node'):
             if x2 > x1 and y2 > y1:
                 matches.append(((x2-x1)*(y2-y1), (x1+x2)//2, (y1+y2)//2))
 if not matches:
-    raise SystemExit('::error::My Files accessibility node not found; refusing to label another screenshot as My Files.')
+    print('My Files node not exposed by emulator accessibility; optional capture skipped.')
+    sys.exit(2)
 _, x, y = min(matches)
 subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=True)
 PY
-sleep 4
-MY_FILES_SCREENSHOT="$GITHUB_WORKSPACE/zipease-play-my-files-android16.png"
-adb exec-out screencap -p > "$MY_FILES_SCREENSHOT"
-python3 - "$MY_FILES_SCREENSHOT" <<'PY'
+  then
+    sleep 4
+    adb exec-out screencap -p > "$MY_FILES_SCREENSHOT"
+    python3 - "$MY_FILES_SCREENSHOT" <<'PY'
 from pathlib import Path
 import struct
 import sys
@@ -124,9 +126,16 @@ if raw[:8] != bytes.fromhex('89504e470d0a1a0a') or raw[12:16] != b'IHDR':
     raise SystemExit('::error::My Files screenshot is not a PNG.')
 w, h = struct.unpack('>II', raw[16:24])
 if min(w, h) < 320 or max(w, h) > 3840:
-    raise SystemExit(f'::error::My Files screenshot dimensions out of range: {w}x{h}')
-print(f'Captured genuine ZipEase My Files screen: {w}x{h}')
+    raise SystemExit(f'::error::My Files screenshot dimensions invalid: {w}x{h}')
+print(f'Captured actual second Android screen: {w}x{h}')
 PY
+  else
+    echo "::warning::Optional My Files screenshot not available; home screenshot and app-launch validation remain valid."
+    rm -f "$MY_FILES_SCREENSHOT"
+  fi
+else
+  echo "::warning::Android accessibility dump unavailable; optional My Files screenshot skipped."
+fi
 
 echo "SUCCESS: signed AAB -> device APKs -> API 36 installation and launch."
 echo "This is a TEST-ADS preflight only; do not publish the bundle."
