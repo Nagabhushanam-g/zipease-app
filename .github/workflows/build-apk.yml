@@ -11,7 +11,9 @@ permissions:
 
 concurrency:
   group: zipease-android-${{ github.ref }}
-  cancel-in-progress: false
+  # Keep only the most recent push build active; do not waste CI minutes
+  # compiling superseded commits during rapid release preparation.
+  cancel-in-progress: true
 
 jobs:
   build:
