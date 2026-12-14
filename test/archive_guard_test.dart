@@ -83,7 +83,7 @@ void main() {
 
   test('rejects unreasonably long entry paths', () {
     expect(() => ArchiveGuard.validate([
-      ArchiveFile.bytes('${'a' * (ArchiveGuard.maxPathCharacters + 1)}.txt', [1]),
+      ArchiveFile.bytes('${List.filled(ArchiveGuard.maxPathCharacters + 1, 'a').join()}.txt', [1]),
     ]), throwsFormatException);
   });
 
