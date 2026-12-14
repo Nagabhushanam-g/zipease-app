@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'services/ad_service.dart';
 import 'services/archive_service.dart';
+import 'services/error_messages.dart';
 import 'services/consent_service.dart';
 import 'services/archive_library.dart';
 import 'screens/my_files_screen.dart';
@@ -206,11 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _error(Object error) {
     if (!mounted) return;
-    final message = error is FormatException
-        ? error.message
-        : error is PlatformException
-            ? (error.message ?? 'Could not read the selected ZIP.')
-            : 'Could not complete the operation. Check the ZIP file, password, or available storage.';
+    final message = ZipEaseErrorMessages.describe(error);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
