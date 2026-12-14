@@ -15,7 +15,8 @@ variant (notably APK installation); do **not** present those as Play features.
 ```powershell
 adb devices
 New-Item -ItemType Directory -Force -Path "$HOME\ZipEase-Play-Screenshots" | Out-Null
-adb exec-out screencap -p > "$HOME\ZipEase-Play-Screenshots\01-home.png"
+adb shell screencap -p /sdcard/zipease-home.png
+adb pull /sdcard/zipease-home.png "$HOME\ZipEase-Play-Screenshots\01-home.png"
 ```
 
 5. On the phone, tap **My Files**. Verify that it displays the real
@@ -24,20 +25,18 @@ adb exec-out screencap -p > "$HOME\ZipEase-Play-Screenshots\01-home.png"
 6. Capture the second real screen:
 
 ```powershell
-adb exec-out screencap -p > "$HOME\ZipEase-Play-Screenshots\02-my-files.png"
+adb shell screencap -p /sdcard/zipease-my-files.png
+adb pull /sdcard/zipease-my-files.png "$HOME\ZipEase-Play-Screenshots\02-my-files.png"
 ```
 
 7. Optionally, open a sample extracted folder and capture:
 
 ```powershell
-adb exec-out screencap -p > "$HOME\ZipEase-Play-Screenshots\03-extracted-folder.png"
+adb shell screencap -p /sdcard/zipease-extracted.png
+adb pull /sdcard/zipease-extracted.png "$HOME\ZipEase-Play-Screenshots\03-extracted-folder.png"
 ```
 
-**PowerShell note:** On Windows PowerShell 5.1, redirecting binary `adb exec-out`
-output with `>` can corrupt PNG bytes. Instead, prefer Android's built-in
-**Power + Volume Down** screenshot action, or run the commands in PowerShell 7
-where native stdout redirection preserves raw bytes. Alternatively, capture
-on-device and use `adb pull` to copy the PNG from its saved location.
+These commands capture PNGs on the phone, then transfer them using `adb pull`, avoiding binary redirection issues in Windows PowerShell 5.1. You can also use the phone’s **Power + Volume Down** screenshot shortcut.
 
 ## Review checklist
 
