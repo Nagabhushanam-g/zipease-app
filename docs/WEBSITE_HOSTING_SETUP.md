@@ -30,18 +30,18 @@ python -m unittest discover -s tool -p "test_prepare_website.py"
 
 ## Optional, manual Firebase Hosting deployment through GitHub
 
-A manually triggered deployment workflow is available at `.github/workflows/publish-website.yml`. It does nothing without explicit confirmation and the settings listed below. It only accepts a dedicated **new Firebase project ID starting with `zipease-`**, preventing deployment to the existing DocUtils Pro project.
+A manually triggered deployment workflow is available at `.github/workflows/publish-website.yml`. It does nothing without explicit confirmation and the settings listed below. **You can deploy the approved privacy website before setting up AdMob**: leave `ZIPEASE_ADMOB_PUBLISHER_ID` unset, and the workflow will deploy only the site and privacy page, without `app-ads.txt`. After AdMob supplies the genuine publisher ID, set the variable and manually rerun the workflow to add the authorized `app-ads.txt`. It only accepts a dedicated **new Firebase project ID starting with `zipease-`**, preventing deployment to the existing DocUtils Pro project.
 
 Set these public GitHub Actions **repository variables** (Settings → Secrets and variables → Actions → Variables):
 
 - `ZIPEASE_FIREBASE_PROJECT_ID`: your dedicated `zipease-...` Firebase project.
 - `ZIPEASE_PUBLISHER_NAME`: approved public developer name.
 - `ZIPEASE_SUPPORT_EMAIL`: approved public support email.
-- `ZIPEASE_ADMOB_PUBLISHER_ID`: actual AdMob publisher ID (`pub-...`), not the app or ad unit ID.
+- `ZIPEASE_ADMOB_PUBLISHER_ID`: **optional until advertising setup**; when available, use the actual AdMob publisher ID (`pub-...`), not the app or ad unit ID.
 
 Set the protected GitHub Actions **repository secret** `ZIPEASE_FIREBASE_SERVICE_ACCOUNT_JSON` to the JSON credential of a Google Cloud service account authorized to deploy Firebase Hosting **only in this ZipEase project**. Do not commit this file. The workflow verifies that the credential's `project_id` equals the selected dedicated project.
 
-Run **GitHub Actions → Publish ZipEase privacy website (manual only) → Run workflow**, typing `PUBLISH_ZIPEASE` in the confirmation input. The workflow validates publisher details, generates the public files, deploys only Firebase Hosting, and checks the published privacy-policy and app-ads.txt URLs.
+Run **GitHub Actions → Publish ZipEase privacy website (manual only) → Run workflow**, typing `PUBLISH_ZIPEASE` in the confirmation input. The workflow validates publisher details, generates the public files, deploys only Firebase Hosting, and checks the published privacy-policy URL. It checks the `app-ads.txt` URL only after a real AdMob publisher ID has been configured.
 
 The workflow cannot deploy until all credentials and approved details have been configured. Firebase recommends Application Default Credentials for CI. Documentation: https://firebase.google.com/docs/cli
 
