@@ -34,7 +34,7 @@ void main() {
 
   test('handles Android platform file picker errors', () {
     expect(
-      ZipEaseErrorMessages.describe(const PlatformException(
+      ZipEaseErrorMessages.describe(PlatformException(
           code: 'file_denied', message: 'Permission denied')),
       contains('access was denied'),
     );
