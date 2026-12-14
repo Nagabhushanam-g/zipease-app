@@ -3,6 +3,13 @@ name: Build ZipEase APK
 on:
   push:
     branches: [main]
+    paths:
+      - ".github/workflows/build-apk.yml"
+      - "lib/**"
+      - "platform/**"
+      - "test/**"
+      - "tool/**"
+      - "pubspec.yaml"
   workflow_dispatch:
 
 permissions:
