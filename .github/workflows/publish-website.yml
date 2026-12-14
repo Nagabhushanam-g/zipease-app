@@ -52,8 +52,7 @@ jobs:
               raise SystemExit('::error::Firebase service account secret is not JSON.')
           if credentials.get('type') != 'service_account' or credentials.get('project_id') != project:
               raise SystemExit('::error::Firebase service account project ID must match dedicated ZipEase project.')
-          for key in ('ZIPEASE_PUBLISHER_NAME', 'ZIPEASE_SUPPORT_EMAIL',
-                      'ZIPEASE_ADMOB_PUBLISHER_ID'):
+          for key in ('ZIPEASE_PUBLISHER_NAME', 'ZIPEASE_SUPPORT_EMAIL'):
               if not os.getenv(key, '').strip():
                   raise SystemExit(f'::error::Set the public Actions repository variable {key}.')
           location = Path(os.environ['RUNNER_TEMP']) / 'zipease-hosting-service-account.json'
@@ -72,13 +71,18 @@ jobs:
         shell: bash
         run: |
           python3 -m unittest discover -s tool -p 'test_prepare_website.py'
-          python3 tool/prepare_website.py \
-            --publisher "$ZIPEASE_PUBLISHER_NAME" \
-            --email "$ZIPEASE_SUPPORT_EMAIL" \
-            --admob-publisher-id "$ZIPEASE_ADMOB_PUBLISHER_ID"
+          args=(--publisher "$ZIPEASE_PUBLISHER_NAME" --email "$ZIPEASE_SUPPORT_EMAIL")
+          if [[ -n "${ZIPEASE_ADMOB_PUBLISHER_ID//[[:space:]]/}" ]]; then
+            args+=(--admob-publisher-id "$ZIPEASE_ADMOB_PUBLISHER_ID")
+          fi
+          python3 tool/prepare_website.py "${args[@]}"
           test -s hosting/dist/index.html
           test -s hosting/dist/privacy.html
-          test -s hosting/dist/app-ads.txt
+          if [[ -n "${ZIPEASE_ADMOB_PUBLISHER_ID//[[:space:]]/}" ]]; then
+            test -s hosting/dist/app-ads.txt
+          else
+            test ! -e hosting/dist/app-ads.txt
+          fi
 
       - name: Set up Node.js for Firebase CLI
         uses: actions/setup-node@v4
@@ -106,7 +110,10 @@ jobs:
           import urllib.request
           project = os.environ['ZIPEASE_FIREBASE_PROJECT_ID']
           root = f'https://{project}.web.app/'
-          for path in ('privacy.html', 'app-ads.txt'):
+          paths = ['privacy.html']
+          if os.environ.get('ZIPEASE_ADMOB_PUBLISHER_ID', '').strip():
+              paths.append('app-ads.txt')
+          for path in paths:
               request = urllib.request.Request(root + path,
                   headers={'User-Agent': 'ZipEase-Hosting-Verification/1.0'})
               with urllib.request.urlopen(request, timeout=25) as response:
