@@ -65,4 +65,26 @@ void main() {
   });
 
 
+  test('rejects case-insensitive file collisions', () {
+    expect(() => ArchiveGuard.validate([
+      ArchiveFile.bytes('Reports/Year.csv', [1]),
+      ArchiveFile.bytes('reports/year.csv', [2]),
+    ]), throwsFormatException);
+  });
+
+  test('rejects non-portable Windows device names and punctuation', () {
+    for (final name in ['CON.txt', 'folder/NUL', 'report?.txt',
+                        'folder/trailing. ', 'folder/name:bad.txt']) {
+      expect(() => ArchiveGuard.validate([
+        ArchiveFile.bytes(name, [1]),
+      ]), throwsFormatException);
+    }
+  });
+
+  test('rejects unreasonably long entry paths', () {
+    expect(() => ArchiveGuard.validate([
+      ArchiveFile.bytes('${'a' * (ArchiveGuard.maxPathCharacters + 1)}.txt', [1]),
+    ]), throwsFormatException);
+  });
+
 }
