@@ -62,6 +62,15 @@ def build_site(publisher: str, email: str, publisher_id: str | None,
         raise ValueError("Provide the publisher name shown in your Play listing (1–120 chars).")
     if not EMAIL.fullmatch(email):
         raise ValueError("Provide a valid public support email.")
+    # Avoid publishing a template instead of the approved public contact.
+    placeholders = ("YOUR_", "YOUR ", "REPLACE_", "REPLACE ", "CHANGE_ME",
+                    "TBD", "TODO", "PLACEHOLDER")
+    if publisher.upper().startswith(placeholders) or email.upper().startswith(placeholders):
+        raise ValueError("Replace template publisher and contact details before publishing.")
+    if any(token in email.lower() for token in ("@example.com", "@example.org",
+                                                  "@example.net", "@test.com",
+                                                  "@invalid")):
+        raise ValueError("Use your real public support email, not an example address.")
     if publisher_id is not None:
         publisher_id = publisher_id.strip()
         if not PUB_ID.fullmatch(publisher_id) or publisher_id == SAMPLE_ID:
