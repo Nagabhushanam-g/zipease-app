@@ -32,10 +32,14 @@ class ArchiveGuard {
       final segments = name.split('/');
       for (var i = 0; i < segments.length; i++) {
         final segment = segments[i];
-        if (segment.isNotEmpty && (segment.endsWith(' ') || segment.endsWith('.') ||
+        if (segment.isNotEmpty && (
+            segment.endsWith(' ') || segment.endsWith('.') ||
             RegExp(r'[<>:"|?*]').hasMatch(segment) ||
-            RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\\..*)?
-            (segments[i].isEmpty && i != segments.length - 1)) {
+            RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?' + r'$', caseSensitive: false).hasMatch(segment))) {
+          throw FormatException('ZIP contains a non-portable file name: $name');
+        }
+        if (segment == '.' || segment == '..' ||
+            (segment.isEmpty && i != segments.length - 1)) {
           throw FormatException('Unsafe file path in ZIP: $name');
         }
       }
@@ -47,7 +51,7 @@ class ArchiveGuard {
           !portableNames.add(path.toLowerCase())) {
         throw FormatException('Duplicate or empty file name: $name');
       }
-      if (entry.isFile) files.add(path);
+      if (entry.isFile) files.add(path.toLowerCase());
       if (entry.size < 0 || entry.size > maxExpandedBytes) {
         throw const FormatException('An archive entry is too large.');
       }
@@ -57,52 +61,8 @@ class ArchiveGuard {
       }
     }
 
-    // A ZIP must not contain a regular file that is also an ancestor of
-    // another path. For example "reports" and "reports/jan.csv" cannot
-    // coexist on disk; rejecting it before extraction avoids ambiguity,
-    // accidental overwrites and platform-dependent file errors.
-    for (final path in names) {
-      final segments = path.split('/');
-      var prefix = '';
-      for (var i = 0; i < segments.length - 1; i++) {
-        prefix = prefix.isEmpty ? segments[i] : '$prefix/${segments[i]}';
-        if (files.contains(prefix)) {
-          throw FormatException('Conflicting file and folder in ZIP: $path');
-        }
-      }
-    }
-  }
-}
-, caseSensitive: false).hasMatch(segment))) {
-          throw FormatException('ZIP contains a non-portable file name: $name');
-        }
-        if (segments[i] == '.' || segments[i] == '..' ||
-            (segments[i].isEmpty && i != segments.length - 1)) {
-          throw FormatException('Unsafe file path in ZIP: $name');
-        }
-      }
-      if (entry.isSymbolicLink || entry.isHardLink) {
-        throw const FormatException('ZIP archives with links are not supported.');
-      }
-      final path = name.endsWith('/') ? name.substring(0, name.length - 1) : name;
-      if (path.isEmpty || !names.add(path)) {
-        throw FormatException('Duplicate or empty file name: $name');
-      }
-      if (entry.isFile) files.add(path);
-      if (entry.size < 0 || entry.size > maxExpandedBytes) {
-        throw const FormatException('An archive entry is too large.');
-      }
-      total += entry.size;
-      if (total > maxExpandedBytes) {
-        throw const FormatException('The extracted contents exceed the 1 GiB safety limit.');
-      }
-    }
-
-    // A ZIP must not contain a regular file that is also an ancestor of
-    // another path. For example "reports" and "reports/jan.csv" cannot
-    // coexist on disk; rejecting it before extraction avoids ambiguity,
-    // accidental overwrites and platform-dependent file errors.
-    for (final path in names) {
+    // Reject a regular file used as a parent folder (case-insensitively).
+    for (final path in portableNames) {
       final segments = path.split('/');
       var prefix = '';
       for (var i = 0; i < segments.length - 1; i++) {
