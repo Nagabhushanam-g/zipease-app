@@ -6,6 +6,7 @@ on:
     paths:
       - "lib/**"
       - "pubspec.yaml"
+      - "test/**"
       - "tool/**"
       - "platform/android/**"
       - ".github/workflows/play-*.yml"
