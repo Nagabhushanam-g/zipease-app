@@ -43,8 +43,10 @@ jobs:
           ZIPEASE_ADMOB_APP_ID: "ca-app-pub-3940256099942544~3347511713"
         run: bash tool/bootstrap_android.sh
 
-      - name: Validate privacy website generator
-        run: python3 -m unittest discover -s tool -p 'test_prepare_website.py'
+      - name: Validate website generator and production ad-ID safeguards
+        run: |
+          python3 -m unittest discover -s tool -p 'test_prepare_website.py'
+          python3 -m unittest discover -s tool -p 'test_verify_admob_ids.py'
 
       - name: Static analysis and unit tests
         run: |
@@ -117,7 +119,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-      - name: Upload two genuine Android 16 screens for visual review
+      - name: Upload available genuine Android 16 screenshots for review
         if: success()
         uses: actions/upload-artifact@v4
         with:
