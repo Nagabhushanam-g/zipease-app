@@ -71,6 +71,15 @@ jobs:
           print('Live AdMob IDs, signing secrets and public privacy policy verified.')
           PY
 
+      - name: Verify consistent production AdMob publisher and ad units
+        env:
+          ZIPEASE_ADMOB_APP_ID: ${{ secrets.ZIPEASE_ADMOB_APP_ID }}
+          ZIPEASE_ADMOB_BANNER_ID: ${{ secrets.ZIPEASE_ADMOB_BANNER_ID }}
+          ZIPEASE_ADMOB_INTERSTITIAL_ID: ${{ secrets.ZIPEASE_ADMOB_INTERSTITIAL_ID }}
+        run: |
+          python3 -m unittest discover -s tool -p 'test_verify_admob_ids.py'
+          python3 tool/verify_admob_ids.py
+
       - name: Generate Play Android project targeting API 36
         env:
           ZIPEASE_PLAY_RELEASE: "true"
