@@ -62,6 +62,13 @@ For the exact sequence and which values belong in **repository variables** rathe
 - New personal Google Play developer accounts created after Nov 13, 2023 generally need a closed test with **12 opted-in testers continuously for 14 days** before requesting production access. Check the app's Play Console eligibility; internal testing alone does not meet that requirement.
 - Current Google Play new app and update submissions require target API 36+ (Android 16), as of August 31, 2026.
 
+## Android 16 / 16 KiB memory-page validation (new release gate)
+
+- Both the safe Play preflight and the live production AAB workflow now run `tool/verify_16k_elf.py` and its regression tests. The script rejects 64-bit native libraries whose ELF `PT_LOAD` segment alignment is below **16 KiB**. This is **one requirement**, not complete compliance by itself.
+- The first newly gated Play preflight is **#33**: https://github.com/Nagabhushanam-g/zipease-app/actions/runs/49737888905. Do not mark it passed until the actual run completes.
+- Before upload, also check the final AAB/APK packaging and any Play Console memory-page warning for ZIP alignment / packaging compliance. Do not treat ELF alignment alone as full evidence.
+- Keep the existing Android 16 emulator smoke test and production Play-installed physical-device checks. A pass on another API level is not enough to replace the Android 16 test.
+
 ## Final release QA on an actual Android phone
 - Install the new app via **Play internal testing**. Test create ZIP, extract, encrypted ZIP extraction, nested/empty directories, Open with, Share, Save to device and duplicate filenames.
 - Test low-storage and invalid/corrupt/unsafe ZIPs; confirm the 1 GiB extraction safety limit is communicated.
