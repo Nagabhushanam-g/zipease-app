@@ -125,9 +125,9 @@ for node in root.iter('node'):
     label = node.attrib.get('text', '').strip()
     desc = node.attrib.get('content-desc', '').strip()
     # Flutter may merge the title and subtitle into one semantics label.
-    if label == 'My Files' or desc == 'My Files' or desc.startswith(('My Files\\n', 'My Files, ')):
+    if label == 'My Files' or desc == 'My Files' or desc.startswith(('My Files\n', 'My Files, ')):
         bounds = node.attrib.get('bounds', '')
-        corners = re.fullmatch(r'\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]', bounds)
+        corners = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', bounds)
         if corners:
             x1, y1, x2, y2 = map(int, corners.groups())
             if x2 > x1 and y2 > y1:
