@@ -133,10 +133,24 @@ jobs:
       - name: Verify Play AAB target and merged Android permissions
         run: python3 tool/verify_play_manifest.py
 
+      - name: Generate verifiable release checksum and source manifest
+        env:
+          RELEASE_SOURCE_COMMIT: ${{ github.sha }}
+          RELEASE_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 -m unittest discover -s tool -p 'test_release_provenance.py'
+          python3 tool/release_provenance.py \
+            --bundle build/app/outputs/bundle/release/app-release.aab \
+            --commit "$RELEASE_SOURCE_COMMIT" \
+            --run-number "$RELEASE_RUN_NUMBER" \
+            --output build/app/outputs/bundle/release/zipease-release-manifest.json
+
       - name: Upload AAB for Google Play internal testing
         uses: actions/upload-artifact@v4
         with:
           name: zipease-play-aab-${{ github.run_number }}
-          path: build/app/outputs/bundle/release/app-release.aab
+          path: |
+            build/app/outputs/bundle/release/app-release.aab
+            build/app/outputs/bundle/release/zipease-release-manifest.json
           if-no-files-found: error
           retention-days: 14
