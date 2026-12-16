@@ -87,14 +87,31 @@ jobs:
           echo "ZIPEASE_RELEASE_PASSWORD=$CLEAN_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Compile Play-mode AAB using public TEST ad units
+        shell: bash
         run: |
-          flutter build appbundle --release \
-            --build-name="1.0.0" \
-            --build-number="$((100000 + GITHUB_RUN_NUMBER))" \
-            --dart-define=ZIPEASE_PLAY_RELEASE=true \
-            --dart-define=ZIPEASE_ADMOB_BANNER_ID=ca-app-pub-3940256099942544/6300978111 \
-            --dart-define=ZIPEASE_ADMOB_INTERSTITIAL_ID=ca-app-pub-3940256099942544/1033173712 \
-            --dart-define=ZIPEASE_PRIVACY_POLICY_URL=https://example.com/zipease/privacy
+          set -o pipefail
+          for attempt in 1 2; do
+            log="$RUNNER_TEMP/zipease-gradle-attempt-${attempt}.log"
+            if flutter build appbundle --release \
+              --build-name="1.0.0" \
+              --build-number="$((100000 + GITHUB_RUN_NUMBER))" \
+              --dart-define=ZIPEASE_PLAY_RELEASE=true \
+              --dart-define=ZIPEASE_ADMOB_BANNER_ID=ca-app-pub-3940256099942544/6300978111 \
+              --dart-define=ZIPEASE_ADMOB_INTERSTITIAL_ID=ca-app-pub-3940256099942544/1033173712 \
+              --dart-define=ZIPEASE_PRIVACY_POLICY_URL=https://example.com/zipease/privacy \
+              2>&1 | tee "$log"; then
+              exit 0
+            fi
+            # Retry only transient Gradle/Maven fetch errors, not code/test errors.
+            if [[ "$attempt" -eq 2 ]] || ! grep -Eqi \
+              'Could not resolve all artifacts|Could not find org\\.jetbrains\\.kotlin|Could not resolve org\\.jetbrains\\.kotlin|Could not parse POM|Read timed out|Connection reset|Temporary failure in name resolution' "$log"; then
+              echo "::error::Play AAB compilation failed; not a retryable repository lookup error."
+              exit 1
+            fi
+            echo "::warning::Dependency repository lookup failed; retrying Play AAB compilation once."
+            sleep 15
+          done
+          exit 1
 
       - name: Validate bundle and merged Play permissions
         env:
