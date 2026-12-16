@@ -12,6 +12,12 @@ on:
       - ".github/workflows/play-*.yml"
   workflow_dispatch:
 
+concurrency:
+  # Run only one Play preflight for the current branch; newer pushes
+  # supersede older commits to avoid competing Android emulators.
+  group: zipease-play-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
