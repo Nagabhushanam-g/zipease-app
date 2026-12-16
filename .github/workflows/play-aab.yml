@@ -130,6 +130,11 @@ jobs:
             --dart-define=ZIPEASE_PRIVACY_POLICY_URL="$ZIPEASE_PRIVACY_POLICY_URL"
           test -s build/app/outputs/bundle/release/app-release.aab
 
+      - name: Verify native 16 KiB ELF page-size compatibility
+        run: |
+          python3 -m unittest discover -s tool -p 'test_verify_16k_elf.py'
+          python3 tool/verify_16k_elf.py --bundle build/app/outputs/bundle/release/app-release.aab
+
       - name: Verify Play AAB target and merged Android permissions
         run: python3 tool/verify_play_manifest.py
 
