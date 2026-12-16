@@ -1,0 +1,83 @@
+name: Verify ZipEase privacy website (no deployment)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/check-hosting.yml"
+      - ".github/workflows/publish-website.yml"
+      - "tool/prepare_website.py"
+      - "tool/test_prepare_website.py"
+      - "platform/android/zipease_icon.png"
+      - "firebase.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zipease-website-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  website:
+    name: Validate privacy-only and authorized app-ads variants
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out ZipEase source
+        uses: actions/checkout@v4
+
+      - name: Run website generator unit tests
+        run: python3 -m unittest discover -s tool -p 'test_prepare_website.py'
+
+      - name: Generate both website variants without deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          SITE_DIR="$(mktemp -d)"
+          trap 'rm -rf "$SITE_DIR"' EXIT
+
+          python3 tool/prepare_website.py \
+            --publisher "ZipEase CI Publisher" \
+            --email "qa@publisher-site.dev" \
+            --output "$SITE_DIR"
+          test -s "$SITE_DIR/privacy.html"
+          test -s "$SITE_DIR/index.html"
+          test -s "$SITE_DIR/icon.png"
+          test -s "$SITE_DIR/styles.css"
+          test ! -e "$SITE_DIR/app-ads.txt"
+          grep -Fq 'qa@publisher-site.dev' "$SITE_DIR/privacy.html"
+
+          python3 tool/prepare_website.py \
+            --publisher "ZipEase CI Publisher" \
+            --email "qa@publisher-site.dev" \
+            --admob-publisher-id "pub-1234567890123456" \
+            --output "$SITE_DIR"
+          test -s "$SITE_DIR/app-ads.txt"
+          grep -Fxq 'google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0' "$SITE_DIR/app-ads.txt"
+
+          # Check that removing AdMob configuration also removes the old
+          # publisher file, preventing accidental stale ID publication.
+          python3 tool/prepare_website.py \
+            --publisher "ZipEase CI Publisher" \
+            --email "qa@publisher-site.dev" \
+            --output "$SITE_DIR"
+          test ! -e "$SITE_DIR/app-ads.txt"
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          hosting = json.loads(Path('firebase.json').read_text())['hosting']
+          assert hosting['public'] == 'hosting/dist'
+          assert any(
+              rule.get('source') == '/app-ads.txt' and
+              any(h.get('key', '').lower() == 'content-type' and
+                  'text/plain' in h.get('value', '') for h in rule.get('headers', []))
+              for rule in hosting.get('headers', [])
+          ), 'app-ads.txt must be served as text/plain'
+          print('Hosting generator and Firebase Hosting configuration verified.')
+          PY
+
+      - name: Confirm no deployment was performed
+        run: echo "Local hosting validation only; Firebase credentials and deployment are not used."
