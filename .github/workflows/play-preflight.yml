@@ -113,6 +113,11 @@ jobs:
           done
           exit 1
 
+      - name: Verify native 16 KiB ELF page-size compatibility
+        run: |
+          python3 -m unittest discover -s tool -p 'test_verify_16k_elf.py'
+          python3 tool/verify_16k_elf.py --bundle build/app/outputs/bundle/release/app-release.aab
+
       - name: Validate bundle and merged Play permissions
         env:
           ZIPEASE_PLAY_PREFLIGHT: "true"
