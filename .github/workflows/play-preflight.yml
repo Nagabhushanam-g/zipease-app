@@ -47,6 +47,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tool -p 'test_prepare_website.py'
           python3 -m unittest discover -s tool -p 'test_verify_admob_ids.py'
+          python3 -m unittest discover -s tool -p 'test_release_provenance.py'
 
       - name: Static analysis and unit tests
         run: |
