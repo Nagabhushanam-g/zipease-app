@@ -7,7 +7,7 @@
 
 ## Verified in source, not yet verified in Play Console
 - ZIP compression/extraction, nested folders, My Files backup/restore and update retention are implemented, with unit tests.
-- Signed direct APK workflow completed through build #61, including emulator checks.
+- **Latest verified APK #89** passed Android release CI and smoke/update checks: https://github.com/Nagabhushanam-g/zipease-app/actions/runs/49727380960.
 - Production Android projects explicitly target **API 36**.
 - Production Android manifest excludes `REQUEST_INSTALL_PACKAGES`; the Play build hides the **Install APK** action. Direct APK users retain that feature.
 - Production AdMob app ID and banner/interstitial units must be genuine publisher IDs; the AAB workflow rejects empty IDs and Google's sample IDs.
@@ -16,6 +16,8 @@
 - Direct APK builds still use Google's sample ad IDs for testing.
 - App processing runs locally, with no ZipEase developer file-upload backend. Users may export/share files through Android's document picker.
 
+**Latest verified Play-format preflight #29** passed on December 16, 2026 after the one-time transient Gradle repository retry safeguard: https://github.com/Nagabhushanam-g/zipease-app/actions/runs/49732597056. The preflight uses test ads and is not the production AAB.
+
 ## Automated Play-format preflight (no live ad credentials required)
 - The `play-preflight.yml` workflow runs for Android source changes and can be dispatched manually.
 - It generates the **Play variant** with Google's public test ad identifiers, builds a signed AAB, checks the required API 36 target and app ID, and inspects the merged Android manifest for restricted permissions.
@@ -23,6 +25,7 @@
 - A successful preflight saves a **real Android 16 screenshot** in a review artifact. It may display public test ads and must be reviewed before being used in a Play Store listing. Google Play requires at least two genuine screenshots matching its asset rules.
 - The preflight AAB is **not uploaded, distributed or approved for Play publication**. It is only a compile and policy-configuration regression check.
 - The separate `play-aab.yml` workflow still requires **your real AdMob identifiers** and validates the final bundle before allowing the upload artifact.
+- The production AAB artifact includes `zipease-release-manifest.json` recording Git commit, versionCode, bundle size, and SHA-256. Compare it with `app-release.aab` before uploading to Play.
 
 ## Ready-to-deploy privacy website package
 
@@ -35,6 +38,8 @@ Do not publish the privacy page until the account owner approves its
 content and verified contact details.
 
 ## Publisher action — required BEFORE launching Play AAB workflow
+
+For the exact sequence and which values belong in **repository variables** rather than **secrets**, see [PUBLISHER_SETUP_CHECKLIST.md](PUBLISHER_SETUP_CHECKLIST.md).
 1. Create the ZipEase app in your existing **AdMob** account. Link it to its Google Play listing when available.
 2. Create the Android **App ID**, **Banner Ad Unit**, and **Interstitial Ad Unit**. In **GitHub → zipease-app → Settings → Secrets and variables → Actions → Repository secrets**, add:
    - `ZIPEASE_ADMOB_APP_ID` in form `ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY`
