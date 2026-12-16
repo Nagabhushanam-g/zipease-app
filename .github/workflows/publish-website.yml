@@ -117,7 +117,20 @@ jobs:
               request = urllib.request.Request(root + path,
                   headers={'User-Agent': 'ZipEase-Hosting-Verification/1.0'})
               with urllib.request.urlopen(request, timeout=25) as response:
+                  mime = response.headers.get_content_type()
+                  headers = response.headers
                   body = response.read(300000).decode('utf-8', 'replace')
+              expected_mime = 'text/html' if path == 'privacy.html' else 'text/plain'
+              if mime != expected_mime:
+                  raise SystemExit(f'::error::Unexpected content type for {path}: {mime}')
+              required_headers = {
+                  'X-Content-Type-Options': 'nosniff',
+                  'X-Frame-Options': 'DENY',
+                  'Referrer-Policy': 'strict-origin-when-cross-origin',
+              }
+              for header, expected in required_headers.items():
+                  if headers.get(header, '').strip().lower() != expected.lower():
+                      raise SystemExit(f'::error::Missing or invalid public {header} for {path}.')
               if path == 'privacy.html' and ('ZipEase' not in body or
                   'Privacy Policy' not in body):
                   raise SystemExit('::error::Deployed privacy website failed content validation.')
