@@ -76,7 +76,17 @@ jobs:
                   'text/plain' in h.get('value', '') for h in rule.get('headers', []))
               for rule in hosting.get('headers', [])
           ), 'app-ads.txt must be served as text/plain'
-          print('Hosting generator and Firebase Hosting configuration verified.')
+          common = next(
+              (rule for rule in hosting.get('headers', []) if rule.get('source') == '**'),
+              None
+          )
+          assert common is not None, 'Missing common security response headers'
+          values = {header.get('key', '').lower(): header.get('value', '')
+                    for header in common.get('headers', [])}
+          assert values.get('x-content-type-options') == 'nosniff'
+          assert values.get('x-frame-options') == 'DENY'
+          assert values.get('referrer-policy') == 'strict-origin-when-cross-origin'
+          print('Hosting generator, app-ads MIME type and security headers verified.')
           PY
 
       - name: Confirm no deployment was performed
