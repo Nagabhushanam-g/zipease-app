@@ -30,6 +30,11 @@ jobs:
       - name: Check out ZipEase
         uses: actions/checkout@v4
 
+      - name: Reject malformed release shell scripts before compiling
+        run: |
+          bash -n tool/bootstrap_android.sh
+          bash -n tool/smoke_play_bundle.sh
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
