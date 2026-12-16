@@ -52,7 +52,24 @@ if [[ -z "$ZIPALIGN" || ! -x "$ZIPALIGN" ]]; then
   echo "::error::Android SDK zipalign tool is missing."
   exit 1
 fi
-mapfile -t APK_ENTRIES < <(unzip -Z1 "$APKS" | grep -E '\\.apk
+mapfile -t APK_ENTRIES < <(unzip -Z1 "$APKS" | grep -E '[.]apk$' || true)
+if [[ "${#APK_ENTRIES[@]}" -eq 0 ]]; then
+  echo "::error::bundletool produced no APK entries for ZIP alignment checks."
+  exit 1
+fi
+for index in "${!APK_ENTRIES[@]}"; do
+  entry="${APK_ENTRIES[$index]}"
+  extracted="$RUNNER_TEMP/zipease-page-alignment-${index}.apk"
+  unzip -p "$APKS" "$entry" > "$extracted"
+  if ! "$ZIPALIGN" -c -P 16 -v 4 "$extracted" > "$RUNNER_TEMP/zipease-zipalign-${index}.log" 2>&1; then
+    tail -60 "$RUNNER_TEMP/zipease-zipalign-${index}.log"
+    echo "::error::16 KiB ZIP alignment failed for generated APK: $entry"
+    exit 1
+  fi
+  echo "16 KiB ZIP alignment verified: $entry"
+done
+
+java -jar "$BUNDLETOOL" install-apks --apks="$APKS"
 adb logcat -c
 adb shell am start -W -n "$PACKAGE/.MainActivity" || true
 sleep 15
